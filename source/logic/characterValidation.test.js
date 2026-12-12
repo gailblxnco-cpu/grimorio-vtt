@@ -9,7 +9,7 @@ import {
 } from './characterValidation';
 
 const make = (overrides = {}) => ({ ...EMPTY_CHARACTER, name: 'Prueba', ...overrides });
-const check = (overrides) => validateCharacterRules(make(overrides), '2024');
+const check = (overrides) => validateCharacterRules(make(overrides));
 const has = (result, text) => result.errors.some((e) => e.includes(text));
 
 describe('base', () => {
@@ -58,7 +58,7 @@ describe('método manual (tiradas)', () => {
   const rolled = (v) => ({ FUE: v, DES: v, CON: v, INT: v, SAB: v, CAR: v });
 
   it('rechaza valores imposibles de una tirada 4d6', () => {
-    const r = check({ statMethod: 'manual', baseStats: rolled(19), bgPlus2: '', bgPlus1A: '' });
+    const r = check({ statMethod: 'manual', baseStats: rolled(19) });
     expect(r.isValid).toBe(false);
     expect(has(r, '[3–18]')).toBe(true);
     expect(has(check({ statMethod: 'manual', baseStats: rolled(2) }), '[3–18]')).toBe(true);
@@ -71,20 +71,24 @@ describe('método manual (tiradas)', () => {
   });
 });
 
-describe('trasfondo 2024', () => {
-  it('rechaza +2/+1 sobre el mismo atributo', () => {
-    expect(has(check({ bgPlus2: 'FUE', bgPlus1A: 'FUE' }), 'distintos')).toBe(true);
+describe('razas y subrazas PHB 2014', () => {
+  it('aplica bonos de raza y subraza (Elfo de los bosques: +2 DES, +1 SAB)', () => {
+    const f = computeFinalStats(make({ speciesId: 'elfo', subraceId: 'elfo-bosques' }));
+    expect(f.DES).toBe(16);
+    expect(f.SAB).toBe(11);
+    expect(f.INT).toBe(12);
   });
 
-  it('rechaza atributos que el trasfondo no permite', () => {
-    // Soldado permite FUE, DES, CON
-    expect(has(check({ backgroundId: 'soldado', bgPlus2: 'INT', bgPlus1A: 'FUE' }), 'solo permite')).toBe(true);
-  });
-
-  it('aplica los bonos a las puntuaciones finales', () => {
-    const f = computeFinalStats(make({ bgPlus2: 'FUE', bgPlus1A: 'CON' }), '2024');
-    expect(f.FUE).toBe(17);
+  it('aplica bonos de Semielfo (+2 CAR y +1 a dos características distintas)', () => {
+    const f = computeFinalStats(make({ speciesId: 'semielfo', halfElfBonuses: ['DES', 'CON'] }));
+    expect(f.CAR).toBe(10);
+    expect(f.DES).toBe(15);
     expect(f.CON).toBe(14);
+  });
+
+  it('rechaza bonos inválidos en Semielfo', () => {
+    expect(has(check({ speciesId: 'semielfo', halfElfBonuses: ['CAR', 'DES'] }), 'Semielfo')).toBe(true);
+    expect(has(check({ speciesId: 'semielfo', halfElfBonuses: ['DES', 'DES'] }), 'Semielfo')).toBe(true);
   });
 });
 
@@ -112,76 +116,57 @@ describe('niveles', () => {
 
 describe('multiclase', () => {
   it('exige 13 en la característica de ambas clases', () => {
-    // Pícaro requiere DES 13; Mago requiere INT 13 (INT 12 + 0 no basta)
     const r = check({ primaryClassId: 'picaro', secondaryClassId: 'mago', secondaryLevel: 1 });
     expect(has(r, 'Mago')).toBe(true);
   });
 });
 
-describe('tope de características', () => {
-  it('rechaza más de 20 en cualquier característica', () => {
-    const r = check({ statMethod: 'manual', baseStats: { FUE: 19, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } });
+describe('tope de características (PHB 2014)', () => {
+  it('rechaza más de 20 en cualquier característica para clases generales', () => {
+    const r = check({ statMethod: 'manual', speciesId: 'semiorco', baseStats: { FUE: 19, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } });
     expect(has(r, 'límite oficial de 20')).toBe(true);
   });
 
-  it('el límite no sube a 24 con nivel 20 (solo el Bárbaro llega a 25)', () => {
-    const base = { statMethod: 'manual', baseStats: { FUE: 19, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } };
-    expect(has(check({ ...base, primaryClassId: 'guerrero', primaryLevel: 20 }), 'límite oficial de 20')).toBe(true);
-    expect(has(check({ ...base, primaryClassId: 'barbaro', primaryLevel: 20 }), 'límite oficial')).toBe(false);
+  it('el Bárbaro de nivel 20 tiene tope de 24 en FUE y CON (y rechaza 25)', () => {
+    const base = { statMethod: 'manual', speciesId: 'humano', primaryClassId: 'barbaro', primaryLevel: 20 };
+    expect(has(check({ ...base, baseStats: { FUE: 18, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } }), 'límite oficial')).toBe(false);
+    expect(has(check({ ...base, baseStats: { FUE: 24, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } }), 'límite oficial de 24')).toBe(true);
   });
 });
 
-describe('conjuros', () => {
-  const wizard = { primaryClassId: 'mago', baseStats: { FUE: 8, DES: 14, CON: 14, INT: 15, SAB: 12, CAR: 8 }, bgPlus2: 'INT', bgPlus1A: 'CON', backgroundId: 'sabio' };
+describe('conjuros y multiclase lanzadora 2014', () => {
+  const wizard = {
+    primaryClassId: 'mago',
+    speciesId: 'elfo',
+    subraceId: 'alto-elfo',
+    baseStats: { FUE: 8, DES: 14, CON: 14, INT: 15, SAB: 12, CAR: 8 },
+    backgroundId: 'sabio'
+  };
 
   it('acepta conjuros de la lista de la clase', () => {
-    const r = check({ ...wizard, primaryLevel: 5, spells: ['Bola de Fuego', 'Proyectil Mágico'] });
+    const r = check({ ...wizard, primaryLevel: 5, spells: ['Bola de fuego', 'Proyectil mágico'] });
     expect(r.errors).toEqual([]);
   });
 
   it('rechaza conjuros de otra clase', () => {
-    const r = check({ ...wizard, primaryLevel: 17, spells: ['Sanar (Heal)'] });
+    const r = check({ ...wizard, primaryLevel: 17, spells: ['Sanar'] });
     expect(has(r, 'no está en la lista')).toBe(true);
   });
 
   it('un guerrero no puede tomar trucos de brujo', () => {
-    expect(has(check({ primaryClassId: 'guerrero', spells: ['Descarga Sobrenatural'] }), 'no está en la lista')).toBe(true);
+    expect(has(check({ primaryClassId: 'guerrero', spells: ['Estallido arcano'] }), 'no está en la lista')).toBe(true);
   });
 
   it('rechaza conjuros por encima del nivel de espacios', () => {
-    const r = check({ ...wizard, primaryLevel: 1, spells: ['Bola de Fuego'] });
+    const r = check({ ...wizard, primaryLevel: 1, spells: ['Bola de fuego'] });
     expect(has(r, 'espacio de conjuro máximo')).toBe(true);
   });
 
-  it('Iniciado en la Magia (Sabio) permite hasta 2 trucos y 1 conjuro de nivel 1 de la lista de Mago', () => {
-    const ok = check({
-      primaryClassId: 'guerrero',
-      backgroundId: 'sabio',
-      bgPlus2: 'INT',
-      bgPlus1A: 'CON',
-      spells: ['Descarga de Fuego', 'Prestidigitación', 'Proyectil Mágico']
-    });
-    expect(ok.errors).toEqual([]);
-
-    const tooMany = check({
-      primaryClassId: 'guerrero',
-      backgroundId: 'sabio',
-      bgPlus2: 'INT',
-      bgPlus1A: 'CON',
-      spells: ['Descarga de Fuego', 'Prestidigitación', 'Proyectil Mágico', 'Escudo (Shield)']
-    });
-    expect(has(tooMany, 'solo 1 conjuro de nivel 1')).toBe(true);
-  });
-
-  it('Iniciado en la Magia no da conjuros de nivel 2 o más', () => {
-    const r = check({ primaryClassId: 'guerrero', backgroundId: 'sabio', bgPlus2: 'INT', bgPlus1A: 'CON', spells: ['Paso Brumoso'] });
-    expect(has(r, 'no está en la lista')).toBe(true);
-  });
-
-  it('calcula el nivel máximo de espacio para multiclase y brujo', () => {
+  it('redondea hacia abajo el nivel de lanzador en multiclase (Paladín 5 + Clérigo 3 = nivel lanzador 5 -> espacios nv. 3)', () => {
     expect(getMaxSpellSlotLevel('mago', 5, '', 0)).toBe(3);
     expect(getMaxSpellSlotLevel('brujo', 5, '', 0)).toBe(3);
     expect(getMaxSpellSlotLevel('guerrero', 5, '', 0)).toBe(0);
+    expect(getMaxSpellSlotLevel('paladin', 1, '', 0)).toBe(0);
     expect(getMaxSpellSlotLevel('paladin', 5, 'clerigo', 3)).toBe(3);
   });
 });

@@ -8,7 +8,7 @@ export const FULL_CASTER_SLOTS = {
 };
 
 export const HALF_CASTER_SLOTS = {
-  1: [2], 2: [2], 3: [3], 4: [3], 5: [4, 2],
+  1: [], 2: [2], 3: [3], 4: [3], 5: [4, 2],
   6: [4, 2], 7: [4, 3], 8: [4, 3], 9: [4, 3, 2], 10: [4, 3, 2],
   11: [4, 3, 3], 12: [4, 3, 3], 13: [4, 3, 3, 1], 14: [4, 3, 3, 1],
   15: [4, 3, 3, 2], 16: [4, 3, 3, 2], 17: [4, 3, 3, 3, 1], 18: [4, 3, 3, 3, 1],
@@ -25,48 +25,48 @@ export const WARLOCK_SLOTS = {
 
 export const SPELLS_CATALOG = [
   // Trucos (Nivel 0)
-  { name: 'Descarga de Fuego', level: 0, school: 'Evocación', classes: ['mago', 'hechicero'] },
-  { name: 'Descarga Sobrenatural', level: 0, school: 'Evocación', classes: ['brujo'] },
-  { name: 'Llama Sagrada', level: 0, school: 'Evocación', classes: ['clerigo'] },
-  { name: 'Guía (Guidance)', level: 0, school: 'Adivinación', classes: ['clerigo', 'druida'] },
+  { name: 'Saeta de fuego', level: 0, school: 'Evocación', classes: ['mago', 'hechicero'] },
+  { name: 'Estallido arcano', level: 0, school: 'Evocación', classes: ['brujo'] },
+  { name: 'Llama sagrada', level: 0, school: 'Evocación', classes: ['clerigo'] },
+  { name: 'Orientación divina', level: 0, school: 'Adivinación', classes: ['clerigo', 'druida'] },
   { name: 'Prestidigitación', level: 0, school: 'Transmutación', classes: ['bardo', 'brujo', 'hechicero', 'mago'] },
-  { name: 'Burla Dañina', level: 0, school: 'Encantamiento', classes: ['bardo'] },
+  { name: 'Burla cruel', level: 0, school: 'Encantamiento', classes: ['bardo'] },
   // Nivel 1
-  { name: 'Proyectil Mágico', level: 1, school: 'Evocación', classes: ['mago', 'hechicero'] },
-  { name: 'Escudo (Shield)', level: 1, school: 'Abjuración', classes: ['mago', 'hechicero'] },
-  { name: 'Curar Heridas', level: 1, school: 'Abjuración', classes: ['bardo', 'clerigo', 'druida', 'paladin', 'explorador'] },
-  { name: 'Bendición (Bless)', level: 1, school: 'Encantamiento', classes: ['clerigo', 'paladin'] },
-  { name: 'Maleficio (Hex)', level: 1, school: 'Encantamiento', classes: ['brujo'] },
-  { name: 'Marca del Cazador', level: 1, school: 'Adivinación', classes: ['explorador'] },
+  { name: 'Proyectil mágico', level: 1, school: 'Evocación', classes: ['mago', 'hechicero'] },
+  { name: 'Escudo', level: 1, school: 'Abjuración', classes: ['mago', 'hechicero'] },
+  { name: 'Curar heridas', level: 1, school: 'Abjuración', classes: ['bardo', 'clerigo', 'druida', 'paladin', 'explorador'] },
+  { name: 'Bendecir', level: 1, school: 'Encantamiento', classes: ['clerigo', 'paladin'] },
+  { name: 'Mal de ojo', level: 1, school: 'Encantamiento', classes: ['brujo'] },
+  { name: 'Marca del cazador', level: 1, school: 'Adivinación', classes: ['explorador'] },
   // Nivel 2
-  { name: 'Paso Brumoso', level: 2, school: 'Conjuración', classes: ['brujo', 'hechicero', 'mago'] },
-  { name: 'Arma Espiritual', level: 2, school: 'Evocación', classes: ['clerigo'] },
-  { name: 'Inmovilizar Persona', level: 2, school: 'Encantamiento', classes: ['bardo', 'brujo', 'clerigo', 'druida', 'hechicero', 'mago'] },
-  { name: 'Pasar sin Rastro', level: 2, school: 'Abjuración', classes: ['druida', 'explorador'] },
+  { name: 'Paso brumoso', level: 2, school: 'Conjuración', classes: ['brujo', 'hechicero', 'mago'] },
+  { name: 'Arma espiritual', level: 2, school: 'Evocación', classes: ['clerigo'] },
+  { name: 'Inmovilizar persona', level: 2, school: 'Encantamiento', classes: ['bardo', 'brujo', 'clerigo', 'druida', 'hechicero', 'mago'] },
+  { name: 'Pasar sin dejar rastro', level: 2, school: 'Abjuración', classes: ['druida', 'explorador'] },
   // Nivel 3
-  { name: 'Bola de Fuego', level: 3, school: 'Evocación', classes: ['hechicero', 'mago'] },
-  { name: 'Contrahechizo', level: 3, school: 'Abjuración', classes: ['brujo', 'hechicero', 'mago'] },
-  { name: 'Espíritus Guardianes', level: 3, school: 'Conjuración', classes: ['clerigo'] },
-  { name: 'Revivir (Revivify)', level: 3, school: 'Nigromancia', classes: ['clerigo', 'druida', 'paladin', 'explorador'] },
+  { name: 'Bola de fuego', level: 3, school: 'Evocación', classes: ['hechicero', 'mago'] },
+  { name: 'Contraconjuro', level: 3, school: 'Abjuración', classes: ['brujo', 'hechicero', 'mago'] },
+  { name: 'Espíritus guardianes', level: 3, school: 'Conjuración', classes: ['clerigo'] },
+  { name: 'Revivir', level: 3, school: 'Nigromancia', classes: ['clerigo', 'druida', 'paladin', 'explorador'] },
   // Nivel 4
-  { name: 'Puerta Dimensional', level: 4, school: 'Conjuración', classes: ['bardo', 'brujo', 'hechicero', 'mago'] },
-  { name: 'Destierro (Banishment)', level: 4, school: 'Abjuración', classes: ['brujo', 'clerigo', 'hechicero', 'mago', 'paladin'] },
+  { name: 'Puerta dimensional', level: 4, school: 'Conjuración', classes: ['bardo', 'brujo', 'hechicero', 'mago'] },
+  { name: 'Destierro', level: 4, school: 'Abjuración', classes: ['brujo', 'clerigo', 'hechicero', 'mago', 'paladin'] },
   { name: 'Polimorfar', level: 4, school: 'Transmutación', classes: ['bardo', 'druida', 'hechicero', 'mago'] },
   // Nivel 5
-  { name: 'Muro de Fuerza', level: 5, school: 'Evocación', classes: ['mago'] },
-  { name: 'Curar Heridas en Masa', level: 5, school: 'Abjuración', classes: ['bardo', 'clerigo', 'druida'] },
-  { name: 'Golpe Destructor', level: 5, school: 'Evocación', classes: ['paladin'] },
+  { name: 'Muro de fuerza', level: 5, school: 'Evocación', classes: ['mago'] },
+  { name: 'Curar heridas en masa', level: 5, school: 'Abjuración', classes: ['bardo', 'clerigo', 'druida'] },
+  { name: 'Golpe destructor', level: 5, school: 'Evocación', classes: ['paladin'] },
   // Nivel 6
   { name: 'Desintegrar', level: 6, school: 'Transmutación', classes: ['hechicero', 'mago'] },
-  { name: 'Sanar (Heal)', level: 6, school: 'Abjuración', classes: ['clerigo', 'druida'] },
+  { name: 'Sanar', level: 6, school: 'Abjuración', classes: ['clerigo', 'druida'] },
   // Nivel 7
-  { name: 'Teletransporte', level: 7, school: 'Conjuración', classes: ['bardo', 'hechicero', 'mago'] },
+  { name: 'Teleportar', level: 7, school: 'Conjuración', classes: ['bardo', 'hechicero', 'mago'] },
   { name: 'Resurrección', level: 7, school: 'Nigromancia', classes: ['bardo', 'clerigo'] },
   // Nivel 8
-  { name: 'Mente en Blanco', level: 8, school: 'Abjuración', classes: ['bardo', 'mago'] },
+  { name: 'Mente en blanco', level: 8, school: 'Abjuración', classes: ['bardo', 'mago'] },
   { name: 'Terremoto', level: 8, school: 'Transmutación', classes: ['clerigo', 'druida', 'hechicero'] },
   // Nivel 9
-  { name: 'Deseo (Wish)', level: 9, school: 'Conjuración', classes: ['hechicero', 'mago'] },
-  { name: 'Resurrección Verdadera', level: 9, school: 'Nigromancia', classes: ['clerigo', 'druida'] },
-  { name: 'Lluvia de Meteoros', level: 9, school: 'Evocación', classes: ['hechicero', 'mago'] }
+  { name: 'Deseo', level: 9, school: 'Conjuración', classes: ['hechicero', 'mago'] },
+  { name: 'Resurrección verdadera', level: 9, school: 'Nigromancia', classes: ['clerigo', 'druida'] },
+  { name: 'Tromba de meteoritos', level: 9, school: 'Evocación', classes: ['hechicero', 'mago'] }
 ];

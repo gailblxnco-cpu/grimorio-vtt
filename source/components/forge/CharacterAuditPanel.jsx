@@ -2,7 +2,6 @@ import React from 'react';
 import { AlertTriangle, CheckCircle2, Save, XCircle } from 'lucide-react';
 
 export default function CharacterAuditPanel({
-  edition,
   validation,
   canSave,
   isEditingExisting,
@@ -27,13 +26,13 @@ export default function CharacterAuditPanel({
             <h3 className={`font-serif font-bold text-base ${validation.isValid ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>
               {validation.isValid ? 'Personaje 100% Legal (RAW)' : 'Infracción de Reglas Detectada'}
             </h3>
-            <p className="text-[11px] text-[#9ca3af]">Auditoría en vivo • D&amp;D {edition}</p>
+            <p className="text-[11px] text-[#9ca3af]">Auditoría en vivo • D&amp;D 5e (2014)</p>
           </div>
         </div>
 
         {validation.isValid ? (
           <p className="text-xs text-[#6ee7b7] leading-relaxed">
-            Todas las puntuaciones de característica, bonificadores de trasfondo, requisitos de multiclase y niveles de conjuro cumplen estrictamente con el Manual del Jugador oficial.
+            Todas las puntuaciones de característica, bonificadores raciales, requisitos de multiclase y niveles de conjuro cumplen estrictamente con el Manual del Jugador (2014).
           </p>
         ) : (
           <ul className="space-y-2 text-xs text-[#fca5a5]">

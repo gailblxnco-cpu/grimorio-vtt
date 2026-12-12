@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Search } from 'lucide-react';
-import { useCampaign } from '../../context/CampaignContext';
 import AbilityRulesSection from './AbilityRulesSection';
 import SpeciesAndClassesSection from './SpeciesAndClassesSection';
 import BackgroundsSection from './BackgroundsSection';
@@ -8,9 +7,8 @@ import WorldRulesSection from './WorldRulesSection';
 import CosmologyRulesSection from './CosmologyRulesSection';
 import XpThresholdsSection from './XpThresholdsSection';
 
-/** Pestaña 1: Visor de Reglas Oficiales (Compendio Buscable). */
+/** Pestaña 1: Visor de Reglas Oficiales (D&D 5e — Edición 2014). */
 export default function RulesCompendiumTab() {
-  const { edition } = useCampaign();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
@@ -25,7 +23,7 @@ export default function RulesCompendiumTab() {
             Compendio de Reglas Oficiales
           </h2>
           <p className="text-sm text-[#9ca3af] mt-1">
-            Manual del Jugador ({edition === '2024' ? 'D&D 2024 / SRD 5.2' : 'D&D 2014 / 5e'}) y Guía del Dungeon Master (DMG).
+            Manual del Jugador (D&amp;D 5e — Edición 2014) y Guía del Dungeon Master (DMG).
           </p>
         </div>
 
@@ -34,7 +32,7 @@ export default function RulesCompendiumTab() {
             <Search className="w-4 h-4 text-[#9ca3af] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Buscar regla, clase, plano, gobierno..."
+              placeholder="Buscar regla, raza, subraza, clase..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full sm:w-72 pl-9 pr-3 py-2 rounded-lg bg-[#151922] border border-[#2a3142] text-sm text-[#ece6d8] focus:outline-none focus:border-[#d4af37]"
@@ -46,8 +44,8 @@ export default function RulesCompendiumTab() {
             className="px-3 py-2 rounded-lg bg-[#151922] border border-[#2a3142] text-sm text-[#ece6d8] focus:outline-none focus:border-[#d4af37]"
           >
             <option value="all">Todas las Categorías</option>
-            <option value="phb">PHB: Atributos, Especies y Clases</option>
-            <option value="backgrounds">PHB: Trasfondos 2024</option>
+            <option value="phb">PHB: Atributos, Razas y Clases</option>
+            <option value="backgrounds">PHB: Los 13 Trasfondos (2014)</option>
             <option value="dmg_world">DMG: Escalas, Asentamientos y Gobiernos</option>
             <option value="dmg_planes">DMG: Panteones, Dominios y Planos</option>
             <option value="dmg_encounters">DMG Cap. 3: Encuentros y PX</option>
@@ -58,7 +56,7 @@ export default function RulesCompendiumTab() {
       {(categoryFilter === 'all' || categoryFilter === 'phb') && (
         <>
           <AbilityRulesSection />
-          <SpeciesAndClassesSection edition={edition} matches={matches} />
+          <SpeciesAndClassesSection matches={matches} />
         </>
       )}
 

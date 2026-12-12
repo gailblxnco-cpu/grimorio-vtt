@@ -1,23 +1,26 @@
 import React from 'react';
 import {
   ABILITY_KEYS,
-  BACKGROUNDS_2024,
+  BACKGROUNDS_2014,
   CLASSES_DATA,
   SPECIES_DATA,
   SPELLS_CATALOG
 } from '../../data';
 import { formatMod, getAbilityModifier } from '../../logic';
 
+const HALF_ELF_ELIGIBLE_STATS = ['FUE', 'DES', 'CON', 'INT', 'SAB'];
+
 export default function CharacterForm({
   draft,
   setDraft,
-  edition,
   validation,
   pbInfo,
   totalLevel,
   profBonus,
   selectedBg
 }) {
+  const selectedSpecies = SPECIES_DATA.find((s) => s.id === draft.speciesId);
+
   const handleBaseStatChange = (statKey, newVal) => {
     const val = Number(newVal);
     setDraft({
@@ -26,27 +29,35 @@ export default function CharacterForm({
     });
   };
 
-  const handleBackgroundChange = (newBgId) => {
-    const bg = BACKGROUNDS_2024.find((b) => b.id === newBgId);
+  const handleSpeciesChange = (newSpeciesId) => {
+    const sp = SPECIES_DATA.find((s) => s.id === newSpeciesId);
+    const defaultSubraceId = sp?.subraces?.[0]?.id || '';
     setDraft({
       ...draft,
-      backgroundId: newBgId,
-      bgPlus2: bg?.allowedStats[0] || 'FUE',
-      bgPlus1A: bg?.allowedStats[1] || 'DES',
-      bgPlus1B: bg?.allowedStats[2] || 'CON',
-      bgPlus1C: bg?.allowedStats[2] || 'CON'
+      speciesId: newSpeciesId,
+      subraceId: defaultSubraceId
+    });
+  };
+
+  const handleHalfElfBonusChange = (index, statKey) => {
+    const current = Array.isArray(draft.halfElfBonuses) ? [...draft.halfElfBonuses] : ['DES', 'CON'];
+    current[index] = statKey;
+    setDraft({
+      ...draft,
+      halfElfBonuses: current
     });
   };
 
   const toggleSpell = (spellName) => {
-    const exists = draft.spells.includes(spellName);
-    const updated = exists ? draft.spells.filter((s) => s !== spellName) : [...draft.spells, spellName];
+    const currentSpells = draft.spells || [];
+    const exists = currentSpells.includes(spellName);
+    const updated = exists ? currentSpells.filter((s) => s !== spellName) : [...currentSpells, spellName];
     setDraft({ ...draft, spells: updated });
   };
 
   return (
     <div className="lg:col-span-2 space-y-5 bg-[#151922] border border-[#2a3142] rounded-xl p-5">
-      {/* Identidad Básica */}
+      {/* Identidad Básica y Raza */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-semibold text-[#9ca3af] mb-1">Nombre del Personaje *</label>
@@ -59,20 +70,74 @@ export default function CharacterForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-[#9ca3af] mb-1">Especie Oficial</label>
+          <label className="block text-xs font-semibold text-[#9ca3af] mb-1">Raza Oficial (PHB 2014)</label>
           <select
             value={draft.speciesId}
-            onChange={(e) => setDraft({ ...draft, speciesId: e.target.value })}
+            onChange={(e) => handleSpeciesChange(e.target.value)}
             className="w-full px-3 py-2 rounded-lg bg-[#0d0f14] border border-[#2a3142] text-sm text-[#ece6d8] focus:outline-none focus:border-[#d4af37]"
           >
             {SPECIES_DATA.map((sp) => (
               <option key={sp.id} value={sp.id}>
-                {sp.name}
+                {sp.name} ({sp.bonusLabel})
               </option>
             ))}
           </select>
         </div>
       </div>
+
+      {/* Selector de Subraza (si aplica) o bonos de Semielfo */}
+      {selectedSpecies?.subraces && selectedSpecies.subraces.length > 0 && (
+        <div className="p-3 rounded-lg bg-[#0d0f14] border border-[#2a3142] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex-1">
+            <label className="block text-[11px] font-semibold text-[#d4af37] mb-1">
+              Subraza de {selectedSpecies.name}
+            </label>
+            <select
+              value={draft.subraceId || selectedSpecies.subraces[0].id}
+              onChange={(e) => setDraft({ ...draft, subraceId: e.target.value })}
+              className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs text-[#ece6d8]"
+            >
+              {selectedSpecies.subraces.map((sr) => (
+                <option key={sr.id} value={sr.id}>
+                  {sr.name} ({sr.bonusLabel})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="text-[11px] text-[#9ca3af] sm:max-w-xs">
+            {(
+              selectedSpecies.subraces.find((sr) => sr.id === draft.subraceId) ||
+              selectedSpecies.subraces[0]
+            ).traits.join(' • ')}
+          </div>
+        </div>
+      )}
+
+      {draft.speciesId === 'semielfo' && (
+        <div className="p-3 rounded-lg bg-[#0d0f14] border border-[#2a3142] space-y-2">
+          <div className="text-xs font-semibold text-[#d4af37]">
+            Mejora de Característica de Semielfo (+2 CAR fijo +1 a dos distintas):
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {[0, 1].map((idx) => (
+              <div key={idx}>
+                <label className="block text-[10px] text-[#9ca3af] mb-1">Elección #{idx + 1} (+1)</label>
+                <select
+                  value={draft.halfElfBonuses?.[idx] || (idx === 0 ? 'DES' : 'CON')}
+                  onChange={(e) => handleHalfElfBonusChange(idx, e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs text-[#ece6d8]"
+                >
+                  {HALF_ELF_ELIGIBLE_STATS.map((st) => (
+                    <option key={st} value={st}>
+                      {st} (+1)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Clase Principal y Multiclase */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142]">
@@ -160,120 +225,31 @@ export default function CharacterForm({
         )}
       </div>
 
-      {/* Trasfondo y Bonos 2024 */}
-      <div className="p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] font-semibold text-[#9ca3af] mb-1">Trasfondo Oficial</label>
-            <select
-              value={draft.backgroundId}
-              onChange={(e) => handleBackgroundChange(e.target.value)}
-              className="w-full px-2.5 py-2 rounded bg-[#151922] border border-[#2a3142] text-xs text-[#ece6d8]"
-            >
-              {BACKGROUNDS_2024.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.allowedStats.join(', ')})
-                </option>
-              ))}
-            </select>
-          </div>
-          {selectedBg && (
-            <div className="flex flex-col justify-center text-xs">
-              <span className="text-[#10b981] font-semibold">Dote de Origen: {selectedBg.originFeat}</span>
-              <span className="text-[#9ca3af] text-[11px]">
-                Atributos permitidos: {selectedBg.allowedStats.join(', ')}
-              </span>
-            </div>
-          )}
+      {/* Trasfondo Oficial (PHB 2014) */}
+      <div className="p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className="block text-[11px] font-semibold text-[#9ca3af] mb-1">
+            Trasfondo Oficial (PHB 2014)
+          </label>
+          <select
+            value={draft.backgroundId}
+            onChange={(e) => setDraft({ ...draft, backgroundId: e.target.value })}
+            className="w-full px-2.5 py-2 rounded bg-[#151922] border border-[#2a3142] text-xs text-[#ece6d8]"
+          >
+            {BACKGROUNDS_2014.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({(b.skills || []).join(', ')})
+              </option>
+            ))}
+          </select>
         </div>
-
-        {edition === '2024' && (
-          <div className="pt-2 border-t border-[#2a3142] space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#d4af37]">
-                Mejoras de Atributo por Trasfondo (2024):
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDraft({ ...draft, bgBonusMode: '2-1' })}
-                  className={`px-2 py-1 rounded text-[11px] font-semibold ${
-                    draft.bgBonusMode === '2-1'
-                      ? 'bg-[#d4af37] text-[#0d0f14]'
-                      : 'bg-[#151922] text-[#9ca3af]'
-                  }`}
-                >
-                  +2 / +1
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDraft({ ...draft, bgBonusMode: '1-1-1' })}
-                  className={`px-2 py-1 rounded text-[11px] font-semibold ${
-                    draft.bgBonusMode === '1-1-1'
-                      ? 'bg-[#d4af37] text-[#0d0f14]'
-                      : 'bg-[#151922] text-[#9ca3af]'
-                  }`}
-                >
-                  +1 / +1 / +1
-                </button>
-              </div>
-            </div>
-
-            {draft.bgBonusMode === '2-1' ? (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] text-[#9ca3af] mb-1">Atributo +2</label>
-                  <select
-                    value={draft.bgPlus2}
-                    onChange={(e) => setDraft({ ...draft, bgPlus2: e.target.value })}
-                    className="w-full px-2 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
-                  >
-                    {ABILITY_KEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {k} {selectedBg?.allowedStats.includes(k) ? '✓' : '(No permitido)'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] text-[#9ca3af] mb-1">Atributo +1</label>
-                  <select
-                    value={draft.bgPlus1A}
-                    onChange={(e) => setDraft({ ...draft, bgPlus1A: e.target.value })}
-                    className="w-full px-2 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
-                  >
-                    {ABILITY_KEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {k} {selectedBg?.allowedStats.includes(k) ? '✓' : '(No permitido)'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { key: 'bgPlus1A', label: 'Primer +1' },
-                  { key: 'bgPlus1B', label: 'Segundo +1' },
-                  { key: 'bgPlus1C', label: 'Tercer +1' }
-                ].map((slot) => (
-                  <div key={slot.key}>
-                    <label className="block text-[10px] text-[#9ca3af] mb-1">{slot.label}</label>
-                    <select
-                      value={draft[slot.key]}
-                      onChange={(e) => setDraft({ ...draft, [slot.key]: e.target.value })}
-                      className="w-full px-2 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
-                    >
-                      {ABILITY_KEYS.map((k) => (
-                        <option key={k} value={k}>
-                          {k} {selectedBg?.allowedStats.includes(k) ? '✓' : '(No permitido)'}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-            )}
+        {selectedBg && (
+          <div className="flex flex-col justify-center text-xs space-y-0.5">
+            <span className="text-[#10b981] font-semibold">Rasgo: {selectedBg.feature}</span>
+            <span className="text-[#d4af37] text-[11px]">
+              Competencias: {(selectedBg.skills || []).join(', ')}
+            </span>
+            <span className="text-[#9ca3af] text-[11px]">{selectedBg.toolsAndLanguages}</span>
           </div>
         )}
       </div>
@@ -333,7 +309,7 @@ export default function CharacterForm({
                   className="w-full mt-1 text-center font-bold text-base bg-[#151922] border border-[#2a3142] rounded py-1 text-[#ece6d8]"
                 />
                 <div className="mt-1.5 text-[11px] text-[#10b981] font-mono">
-                  {bonus !== 0 ? `${bonus > 0 ? '+' : ''}${bonus} bono` : 'Sin bono'}
+                  {bonus !== 0 ? `${bonus > 0 ? '+' : ''}${bonus} racial` : 'Sin bono'}
                 </div>
                 <div className="mt-1 pt-1 border-t border-[#2a3142] flex items-center justify-between px-1">
                   <span className="text-[10px] text-[#9ca3af]">Final:</span>
@@ -360,9 +336,9 @@ export default function CharacterForm({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-2 rounded-lg bg-[#0d0f14] border border-[#2a3142]">
           {SPELLS_CATALOG.map((sp) => {
-            const selected = draft.spells.includes(sp.name);
+            const selected = (draft.spells || []).includes(sp.name);
             const classIds = [draft.primaryClassId, draft.secondaryClassId].filter(Boolean);
-            const onList = classIds.some((id) => sp.classes.includes(id)) || sp.classes.includes(selectedBg?.magicInitiate);
+            const onList = classIds.some((id) => sp.classes.includes(id));
             const tooHigh = sp.level > validation.maxSpellLevel || !onList;
             return (
               <button
@@ -387,7 +363,7 @@ export default function CharacterForm({
         </div>
       </div>
 
-      {/* Notas e Historia (soporta [[Enlaces]]) */}
+      {/* Notas e Historia */}
       <div>
         <label className="block text-xs font-semibold text-[#9ca3af] mb-1">
           Trasfondo narrativo y vínculos (usa <code className="text-[#d4af37]">[[Nombre]]</code> para vincular al mundo)

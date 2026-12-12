@@ -1,7 +1,7 @@
 import {
   ABILITY_KEYS,
   ABILITY_NAMES,
-  BACKGROUNDS_2024,
+  BACKGROUNDS_2014,
   CLASSES_DATA,
   FULL_CASTER_SLOTS,
   POINT_BUY_COSTS,
@@ -39,7 +39,7 @@ export function validateStandardArray(baseStats) {
   return values.every((v, idx) => v === expected[idx]);
 }
 
-/** Determina el nivel máximo de espacio de conjuro disponible para un personaje (single o multiclase). */
+/** Determina el nivel máximo de espacio de conjuro disponible (PHB 2014: redondeo hacia abajo en 1/2 y 1/3). */
 export function getMaxSpellSlotLevel(primaryClassId, primaryLevel, secondaryClassId, secondaryLevel) {
   const c1 = CLASSES_DATA.find((c) => c.id === primaryClassId);
   const c2 = CLASSES_DATA.find((c) => c.id === secondaryClassId);
@@ -47,16 +47,18 @@ export function getMaxSpellSlotLevel(primaryClassId, primaryLevel, secondaryClas
   let effectiveCasterLevel = 0;
   let pactSlotLevel = 0;
 
-  if (c1) {
-    if (c1.casterType === 'full') effectiveCasterLevel += primaryLevel;
-    if (c1.casterType === 'half') effectiveCasterLevel += Math.ceil(primaryLevel / 2);
-    if (c1.casterType === 'pact') pactSlotLevel = Math.max(pactSlotLevel, WARLOCK_SLOTS[primaryLevel]?.level || 0);
-  }
-  if (c2 && secondaryLevel > 0) {
-    if (c2.casterType === 'full') effectiveCasterLevel += secondaryLevel;
-    if (c2.casterType === 'half') effectiveCasterLevel += Math.ceil(secondaryLevel / 2);
-    if (c2.casterType === 'pact') pactSlotLevel = Math.max(pactSlotLevel, WARLOCK_SLOTS[secondaryLevel]?.level || 0);
-  }
+  const addCasterContribution = (cls, lvl) => {
+    if (!cls || lvl <= 0) return;
+    if (cls.casterType === 'full') effectiveCasterLevel += lvl;
+    else if (cls.casterType === 'half') effectiveCasterLevel += Math.floor(lvl / 2);
+    else if (cls.casterType === 'third') effectiveCasterLevel += Math.floor(lvl / 3);
+    else if (cls.casterType === 'pact') {
+      pactSlotLevel = Math.max(pactSlotLevel, WARLOCK_SLOTS[lvl]?.level || 0);
+    }
+  };
+
+  addCasterContribution(c1, primaryLevel);
+  addCasterContribution(c2, secondaryLevel);
 
   let standardMax = 0;
   if (effectiveCasterLevel > 0) {
@@ -67,41 +69,51 @@ export function getMaxSpellSlotLevel(primaryClassId, primaryLevel, secondaryClas
   return Math.max(standardMax, pactSlotLevel);
 }
 
-/** Calcula las puntuaciones finales aplicando bonos de Trasfondo (2024) o Especie (2014). */
-export function computeFinalStats(char, edition) {
+/** Calcula las puntuaciones finales aplicando los bonos de Raza y Subraza del PHB 2014. */
+export function computeFinalStats(char) {
   const finalStats = { ...char.baseStats };
-  if (edition === '2024') {
-    if (char.bgBonusMode === '2-1') {
-      if (char.bgPlus2) finalStats[char.bgPlus2] += 2;
-      if (char.bgPlus1A) finalStats[char.bgPlus1A] += 1;
-    } else if (char.bgBonusMode === '1-1-1') {
-      if (char.bgPlus1A) finalStats[char.bgPlus1A] += 1;
-      if (char.bgPlus1B) finalStats[char.bgPlus1B] += 1;
-      if (char.bgPlus1C) finalStats[char.bgPlus1C] += 1;
-    }
-  } else {
-    // Edición 2014: bonos por Especie
-    const sp = SPECIES_DATA.find((s) => s.id === char.speciesId);
-    if (sp && sp.legacyBonus) {
-      for (const [stat, bonus] of Object.entries(sp.legacyBonus)) {
+  const sp = SPECIES_DATA.find((s) => s.id === char.speciesId);
+
+  if (sp) {
+    if (sp.abilityBonus) {
+      for (const [stat, bonus] of Object.entries(sp.abilityBonus)) {
         finalStats[stat] += bonus;
       }
     }
+
+    if (sp.subraces && sp.subraces.length > 0) {
+      const sub = sp.subraces.find((sr) => sr.id === char.subraceId) || sp.subraces[0];
+      if (sub?.abilityBonus) {
+        for (const [stat, bonus] of Object.entries(sub.abilityBonus)) {
+          finalStats[stat] += bonus;
+        }
+      }
+    }
+
+    if (sp.id === 'semielfo' && Array.isArray(char.halfElfBonuses)) {
+      const uniqueChoices = [...new Set(char.halfElfBonuses.filter((st) => st && st !== 'CAR'))].slice(0, 2);
+      for (const st of uniqueChoices) {
+        if (finalStats[st] !== undefined) {
+          finalStats[st] += 1;
+        }
+      }
+    }
   }
+
   return finalStats;
 }
 
-/** Audita un personaje completo frente a las reglas oficiales del PHB 2024 / 2014. */
-export function validateCharacterRules(char, edition) {
+/** Audita un personaje completo frente a las reglas oficiales del PHB 2014. */
+export function validateCharacterRules(char) {
   const errors = [];
   const warnings = [];
-  const finalStats = computeFinalStats(char, edition);
+  const finalStats = computeFinalStats(char);
 
   if (!char.name || !char.name.trim()) {
     errors.push('El personaje debe tener un nombre válido.');
   }
 
-  // 0. Valores enteros (evita NaN, decimales o campos vacíos)
+  // 0. Valores enteros
   for (const k of ABILITY_KEYS) {
     if (!Number.isInteger(char.baseStats[k])) {
       errors.push(`La puntuación base de ${ABILITY_NAMES[k]} debe ser un número entero.`);
@@ -148,33 +160,29 @@ export function validateCharacterRules(char, edition) {
     }
   }
 
-  // 4. Bonos de Trasfondo en D&D 2024
-  if (edition === '2024') {
-    const bg = BACKGROUNDS_2024.find((b) => b.id === char.backgroundId);
-    if (bg) {
-      if (char.bgBonusMode === '2-1') {
-        const chosen = [char.bgPlus2, char.bgPlus1A].filter(Boolean);
-        if (char.bgPlus2 && char.bgPlus1A && char.bgPlus2 === char.bgPlus1A) {
-          errors.push('En modo +2/+1 de Trasfondo 2024, debes elegir dos atributos distintos (no +3 al mismo).');
-        }
-        chosen.forEach((st) => {
-          if (!bg.allowedStats.includes(st)) {
-            errors.push(`El trasfondo ${bg.name} solo permite mejorar: ${bg.allowedStats.join(', ')} (se asignó ${st}).`);
-          }
-        });
-      } else if (char.bgBonusMode === '1-1-1') {
-        const chosen = [char.bgPlus1A, char.bgPlus1B, char.bgPlus1C].filter(Boolean);
-        const unique = new Set(chosen);
-        if (unique.size !== chosen.length) {
-          errors.push('En modo +1/+1/+1 de Trasfondo 2024, los tres atributos deben ser distintos.');
-        }
-        chosen.forEach((st) => {
-          if (!bg.allowedStats.includes(st)) {
-            errors.push(`El trasfondo ${bg.name} solo permite mejorar: ${bg.allowedStats.join(', ')} (se asignó ${st}).`);
-          }
-        });
+  // 4. Raza, Subraza y Trasfondo oficiales del PHB 2014
+  const sp = SPECIES_DATA.find((s) => s.id === char.speciesId);
+  if (!sp) {
+    errors.push(`La raza "${char.speciesId}" no pertenece al Manual del Jugador (2014).`);
+  } else {
+    if (sp.subraces && sp.subraces.length > 0 && char.subraceId) {
+      const validSub = sp.subraces.some((sr) => sr.id === char.subraceId);
+      if (!validSub) {
+        errors.push(`La subraza seleccionada no corresponde a ${sp.name}.`);
       }
     }
+    if (sp.id === 'semielfo') {
+      const choices = (char.halfElfBonuses || []).filter(Boolean);
+      const unique = new Set(choices);
+      if (choices.length !== 2 || unique.size !== 2 || choices.includes('CAR')) {
+        errors.push('El Semielfo debe elegir exactamente dos características distintas (distintas de CAR) para recibir +1.');
+      }
+    }
+  }
+
+  const bg = BACKGROUNDS_2014.find((b) => b.id === char.backgroundId);
+  if (!bg) {
+    errors.push(`El trasfondo "${char.backgroundId}" no forma parte de los 13 trasfondos oficiales del PHB 2014.`);
   }
 
   // 5. Niveles y límite de características
@@ -191,11 +199,11 @@ export function validateCharacterRules(char, edition) {
     errors.push(`El nivel total (${totalLevel}) supera el máximo oficial de 20.`);
   }
 
-  // Límite de 20 en cualquier característica; el Bárbaro de nivel 20 llega a 25 en FUE y CON (Campeón Primigenio).
+  // En D&D 2014 el límite general es 20; el Bárbaro de nivel 20 llega a 24 en FUE y CON (Campeón Primigenio).
   const barbarianLevel =
     (char.primaryClassId === 'barbaro' ? level1 : 0) + (char.secondaryClassId === 'barbaro' ? level2 : 0);
   for (const k of ABILITY_KEYS) {
-    const cap = barbarianLevel >= 20 && (k === 'FUE' || k === 'CON') ? 25 : 20;
+    const cap = barbarianLevel >= 20 && (k === 'FUE' || k === 'CON') ? 24 : 20;
     if (finalStats[k] > cap) {
       errors.push(`La puntuación final de ${ABILITY_NAMES[k]} (${finalStats[k]}) supera el límite oficial de ${cap}.`);
     }
@@ -225,8 +233,7 @@ export function validateCharacterRules(char, edition) {
     checkClassReq(char.secondaryClassId);
   }
 
-  // 7. Conjuros: deben pertenecer a la lista de tus clases (o a la de Iniciado en la Magia)
-  //    y no superar el nivel máximo de espacio de conjuro disponible.
+  // 7. Conjuros: deben pertenecer a la lista de las clases del personaje y no superar su espacio máximo
   const maxSpellLevel = getMaxSpellSlotLevel(
     char.primaryClassId,
     level1,
@@ -235,10 +242,6 @@ export function validateCharacterRules(char, edition) {
   );
   const classIds = [char.primaryClassId, level2 > 0 ? char.secondaryClassId : null].filter(Boolean);
   const classNames = classIds.map((id) => CLASSES_DATA.find((c) => c.id === id)?.name || id).join(' / ');
-  const bgForSpells = BACKGROUNDS_2024.find((b) => b.id === char.backgroundId);
-  const miClass = edition === '2024' ? bgForSpells?.magicInitiate : null;
-  let miCantrips = 0;
-  let miFirstLevel = 0;
 
   (char.spells || []).forEach((spName) => {
     const sp = SPELLS_CATALOG.find((s) => s.name === spName);
@@ -253,25 +256,12 @@ export function validateCharacterRules(char, edition) {
           `El conjuro "${sp.name}" (Nivel ${sp.level}) supera tu espacio de conjuro máximo disponible (Nivel ${maxSpellLevel}).`
         );
       }
-    } else if (miClass && sp.classes.includes(miClass) && sp.level <= 1) {
-      if (sp.level === 0) miCantrips += 1;
-      else miFirstLevel += 1;
     } else {
       errors.push(
         `El conjuro "${sp.name}" no está en la lista de conjuros de tu clase (${classNames || 'sin clase lanzadora'}).`
       );
     }
   });
-
-  if (miClass) {
-    const miName = CLASSES_DATA.find((c) => c.id === miClass)?.name || miClass;
-    if (miCantrips > 2) {
-      errors.push(`Iniciado en la Magia (${miName}) permite solo 2 trucos de otra lista (elegiste ${miCantrips}).`);
-    }
-    if (miFirstLevel > 1) {
-      errors.push(`Iniciado en la Magia (${miName}) permite solo 1 conjuro de nivel 1 de otra lista (elegiste ${miFirstLevel}).`);
-    }
-  }
 
   return { isValid: errors.length === 0, errors, warnings, finalStats, maxSpellLevel };
 }

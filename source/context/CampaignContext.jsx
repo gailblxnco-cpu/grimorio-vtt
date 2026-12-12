@@ -6,9 +6,9 @@ const STORAGE_KEY = 'dnd_grimorio_campaign_v1';
 
 const CampaignContext = createContext(null);
 
-/** Proveedor global del estado de la campaña, edición, modo estricto y navegación. */
+/** Proveedor global del estado de la campaña, modo estricto y navegación (D&D 5e Edición 2014). */
 export function CampaignProvider({ children }) {
-  const [edition, setEdition] = useState('2024'); // '2024' | '2014'
+  const edition = '2014';
   const [strictMode, setStrictMode] = useState(true);
   const [activeTab, setActiveTab] = useState(TAB_ROUTES.RULES);
   const [toast, setToast] = useState(null);
@@ -110,7 +110,6 @@ export function CampaignProvider({ children }) {
 
   const value = {
     edition,
-    setEdition,
     strictMode,
     setStrictMode,
     activeTab,

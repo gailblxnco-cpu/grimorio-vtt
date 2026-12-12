@@ -120,6 +120,114 @@ export default function WorldEntryForm({
         </div>
       )}
 
+      {/* Campos específicos: PNJs (Cap. 4 DMG) */}
+      {draft.category === 'npcs' && (
+        <div className="p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Rol / Ocupación</label>
+              <input
+                type="text"
+                value={draft.role || ''}
+                onChange={(e) => setDraft({ ...draft, role: e.target.value })}
+                placeholder="Ej. Capitán de la Guardia"
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Alineamiento</label>
+              <select
+                value={draft.alignment || 'N'}
+                onChange={(e) => setDraft({ ...draft, alignment: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              >
+                {ALIGNMENTS.map((al) => (
+                  <option key={al} value={al}>
+                    {al}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Ubicación Habitual</label>
+              <input
+                type="text"
+                value={draft.location || ''}
+                onChange={(e) => setDraft({ ...draft, location: e.target.value })}
+                placeholder="Ej. Oakhaven"
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Apariencia</label>
+              <input
+                type="text"
+                value={draft.appearance || ''}
+                onChange={(e) => setDraft({ ...draft, appearance: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Rasgo de Interacción</label>
+              <input
+                type="text"
+                value={draft.interactionTrait || ''}
+                onChange={(e) => setDraft({ ...draft, interactionTrait: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Talento</label>
+              <input
+                type="text"
+                value={draft.talent || ''}
+                onChange={(e) => setDraft({ ...draft, talent: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Manierismo</label>
+              <input
+                type="text"
+                value={draft.mannerism || ''}
+                onChange={(e) => setDraft({ ...draft, mannerism: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Ideal</label>
+              <input
+                type="text"
+                value={draft.ideal || ''}
+                onChange={(e) => setDraft({ ...draft, ideal: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Vínculo</label>
+              <input
+                type="text"
+                value={draft.bond || ''}
+                onChange={(e) => setDraft({ ...draft, bond: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] text-[#9ca3af] mb-1">Defecto o Secreto</label>
+              <input
+                type="text"
+                value={draft.flaw || ''}
+                onChange={(e) => setDraft({ ...draft, flaw: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded bg-[#151922] border border-[#2a3142] text-xs"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Campos específicos: Deidades y Planos */}
       {draft.category === 'deities' && (
         <div className="p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] space-y-3">

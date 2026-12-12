@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
+import { Dices } from 'lucide-react';
 import { EMPTY_WORLD_ENTRY } from '../../data';
 import { validateWorldEntryRules } from '../../logic';
 import { useCampaign } from '../../context/CampaignContext';
 import WorldEntriesIndex from './WorldEntriesIndex';
 import WorldEntryViewer from './WorldEntryViewer';
 import WorldEntryForm from './WorldEntryForm';
+import NpcGeneratorPanel from './NpcGeneratorPanel';
 
 const CATEGORY_TABS = [
   { id: 'all', label: 'Todo' },
@@ -30,6 +32,12 @@ export default function WorldBuilderWikiTab() {
   const [categoryTab, setCategoryTab] = useState('all');
   const [draft, setDraft] = useState({ ...EMPTY_WORLD_ENTRY, id: `w-${Date.now()}` });
   const [isEditing, setIsEditing] = useState(false);
+  const [showNpcGenerator, setShowNpcGenerator] = useState(false);
+
+  const settlementNames = useMemo(
+    () => entries.filter((e) => e.category === 'settlements').map((e) => e.name),
+    [entries]
+  );
 
   const activeEntry = useMemo(() => {
     if (!selectedWikiEntryName) return null;
@@ -51,6 +59,7 @@ export default function WorldBuilderWikiTab() {
   const canSave = !strictMode || validation.isValid;
 
   const handleLinkClick = (linkedName, exists) => {
+    setShowNpcGenerator(false);
     if (exists) {
       setSelectedWikiEntryName(linkedName);
     } else {
@@ -69,12 +78,14 @@ export default function WorldBuilderWikiTab() {
   };
 
   const handleCreateNew = () => {
+    setShowNpcGenerator(false);
     clearSelectedWikiEntry();
     setDraft({ ...EMPTY_WORLD_ENTRY, id: `w-${Date.now()}` });
     setIsEditing(false);
   };
 
   const handleEditEntry = (entry) => {
+    setShowNpcGenerator(false);
     setDraft({ ...entry });
     setIsEditing(true);
     clearSelectedWikiEntry();
@@ -82,6 +93,20 @@ export default function WorldBuilderWikiTab() {
 
   const handleDeleteEntry = (id) => {
     deleteWorldEntry(id);
+    clearSelectedWikiEntry();
+  };
+
+  const handleSaveGeneratedNpc = (npcEntry) => {
+    saveWorldEntry(npcEntry);
+    setShowNpcGenerator(false);
+    setCategoryTab('npcs');
+    setSelectedWikiEntryName(npcEntry.name);
+  };
+
+  const handleEditGeneratedNpc = (npcEntry) => {
+    setDraft(npcEntry);
+    setIsEditing(false);
+    setShowNpcGenerator(false);
     clearSelectedWikiEntry();
   };
 
@@ -99,16 +124,32 @@ export default function WorldBuilderWikiTab() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              clearSelectedWikiEntry();
+              setShowNpcGenerator((prev) => !prev);
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-all ${
+              showNpcGenerator
+                ? 'bg-[#d4af37] text-[#0d0f14] border-[#d4af37]'
+                : 'bg-[#1e2433] text-[#d4af37] border-[#d4af37]/50 hover:bg-[#283044]'
+            }`}
+          >
+            <Dices className="w-3.5 h-3.5" /> Generador PNJ
+          </button>
+
           {CATEGORY_TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => {
                 setCategoryTab(tab.id);
+                setShowNpcGenerator(false);
                 clearSelectedWikiEntry();
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                categoryTab === tab.id
+                categoryTab === tab.id && !showNpcGenerator
                   ? 'bg-[#d4af37] text-[#0d0f14]'
                   : 'bg-[#151922] text-[#9ca3af] hover:text-[#ece6d8] border border-[#2a3142]'
               }`}
@@ -123,12 +164,22 @@ export default function WorldBuilderWikiTab() {
         <WorldEntriesIndex
           entries={filteredEntries}
           activeEntryId={activeEntry?.id}
-          onSelectEntryName={setSelectedWikiEntryName}
+          onSelectEntryName={(name) => {
+            setShowNpcGenerator(false);
+            setSelectedWikiEntryName(name);
+          }}
           onCreateNew={handleCreateNew}
         />
 
         <div className="lg:col-span-8">
-          {activeEntry ? (
+          {showNpcGenerator ? (
+            <NpcGeneratorPanel
+              settlementNames={settlementNames}
+              onSaveDirect={handleSaveGeneratedNpc}
+              onEditInForm={handleEditGeneratedNpc}
+              onClose={() => setShowNpcGenerator(false)}
+            />
+          ) : activeEntry ? (
             <WorldEntryViewer
               activeEntry={activeEntry}
               entries={entries}

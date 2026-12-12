@@ -62,6 +62,60 @@ export default function WorldEntryViewer({
         </div>
       )}
 
+      {activeEntry.category === 'npcs' && (
+        <div className="p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] text-xs space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <span className="text-[#9ca3af] block text-[10px]">Rol / Ocupación</span>
+              <strong className="text-[#d4af37]">{activeEntry.role || 'PNJ'}</strong>
+            </div>
+            <div>
+              <span className="text-[#9ca3af] block text-[10px]">Alineamiento</span>
+              <strong className="text-[#ece6d8]">{activeEntry.alignment || 'N'}</strong>
+            </div>
+            {activeEntry.location && (
+              <div>
+                <span className="text-[#9ca3af] block text-[10px]">Ubicación</span>
+                <strong className="text-[#ece6d8]">{activeEntry.location}</strong>
+              </div>
+            )}
+          </div>
+          {(activeEntry.appearance || activeEntry.ideal || activeEntry.bond || activeEntry.flaw) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#2a3142]">
+              {activeEntry.appearance && (
+                <div><span className="text-[#9ca3af]">Apariencia:</span> {activeEntry.appearance}</div>
+              )}
+              {activeEntry.interactionTrait && (
+                <div><span className="text-[#9ca3af]">Actitud:</span> {activeEntry.interactionTrait}</div>
+              )}
+              {activeEntry.highAbility && (
+                <div><span className="text-[#9ca3af]">Fuerte en:</span> {activeEntry.highAbility}</div>
+              )}
+              {activeEntry.lowAbility && (
+                <div><span className="text-[#9ca3af]">Débil en:</span> {activeEntry.lowAbility}</div>
+              )}
+              {activeEntry.talent && (
+                <div><span className="text-[#9ca3af]">Talento:</span> {activeEntry.talent}</div>
+              )}
+              {activeEntry.mannerism && (
+                <div><span className="text-[#9ca3af]">Manierismo:</span> {activeEntry.mannerism}</div>
+              )}
+              {activeEntry.ideal && (
+                <div><span className="text-[#9ca3af]">Ideal:</span> {activeEntry.ideal}</div>
+              )}
+              {activeEntry.bond && (
+                <div><span className="text-[#9ca3af]">Vínculo:</span> {activeEntry.bond}</div>
+              )}
+              {activeEntry.flaw && (
+                <div className="sm:col-span-2">
+                  <span className="text-[#ef4444] font-semibold">Defecto / Secreto:</span> {activeEntry.flaw}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {activeEntry.category === 'deities' && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] text-xs">
           <div>

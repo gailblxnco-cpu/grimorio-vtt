@@ -18,11 +18,10 @@ import {
   triggerFileDownload
 } from '../../logic';
 
-/** Barra lateral de navegación, controles de edición, modo estricto y persistencia. */
+/** Barra lateral de navegación, control de modo estricto y persistencia (D&D 5e — Edición 2014). */
 export default function Sidebar() {
   const {
     edition,
-    setEdition,
     strictMode,
     setStrictMode,
     activeTab,
@@ -63,7 +62,6 @@ export default function Sidebar() {
         const result = parseImportedCampaign(ev.target.result);
         if (result.valid) {
           setCampaign(result.campaign);
-          if (result.edition) setEdition(result.edition);
           showNotification('Campaña importada con éxito.');
         } else {
           showNotification('El archivo JSON no tiene el formato válido del Grimorio.', 'error');
@@ -90,7 +88,7 @@ export default function Sidebar() {
                 GRIMORIO VTT
               </h1>
               <p className="text-[11px] uppercase tracking-widest text-[#9ca3af]">
-                SRD 5.2 &amp; DMG Architect
+                D&amp;D 5e (2014) • PHB &amp; DMG
               </p>
             </div>
           </div>
@@ -105,67 +103,35 @@ export default function Sidebar() {
           </div>
         </div>
 
-        {/* Controles de Reglas Oficiales (Edición & Modo Estricto) */}
-        <div className="p-4 space-y-3 border-b border-[#2a3142] bg-[#12151d]/60">
-          {/* 1. Selector de Edición */}
-          <div>
-            <label className="block text-[10px] uppercase tracking-wider text-[#9ca3af] font-semibold mb-1.5">
-              1. Edición Oficial de Reglas
-            </label>
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#0d0f14] rounded-lg border border-[#2a3142]">
-              <button
-                onClick={() => setEdition('2024')}
-                className={`py-1.5 px-2 rounded text-xs font-semibold transition-all ${
-                  edition === '2024'
-                    ? 'bg-[#d4af37] text-[#0d0f14] shadow'
-                    : 'text-[#9ca3af] hover:text-[#ece6d8]'
-                }`}
-              >
-                D&amp;D 2024 (5.5e)
-              </button>
-              <button
-                onClick={() => setEdition('2014')}
-                className={`py-1.5 px-2 rounded text-xs font-semibold transition-all ${
-                  edition === '2014'
-                    ? 'bg-[#d4af37] text-[#0d0f14] shadow'
-                    : 'text-[#9ca3af] hover:text-[#ece6d8]'
-                }`}
-              >
-                D&amp;D 2014 (5e)
-              </button>
-            </div>
-          </div>
-
-          {/* 2. Interruptor Modo Estricto vs Homebrew */}
-          <div>
-            <label className="block text-[10px] uppercase tracking-wider text-[#9ca3af] font-semibold mb-1.5">
-              2. Motor de Validación
-            </label>
-            <button
-              onClick={() => setStrictMode(!strictMode)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs font-semibold transition-all ${
-                strictMode
-                  ? 'bg-[#10b981]/10 border-[#10b981]/50 text-[#10b981]'
-                  : 'bg-amber-500/10 border-amber-500/50 text-amber-400'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                {strictMode ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-                {strictMode ? 'Modo Estricto Oficial' : 'Modo Homebrew'}
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d0f14]">
-                {strictMode ? 'RAW' : 'FLEX'}
-              </span>
-            </button>
-            <p className="text-[11px] text-[#9ca3af] mt-1 leading-tight">
-              {strictMode
-                ? 'Bloquea el guardado si se infringe cualquier regla del PHB o DMG.'
-                : 'Permite excepciones homebrew marcándolas con advertencias.'}
-            </p>
-          </div>
+        {/* Motor de Validación */}
+        <div className="p-4 space-y-2 border-b border-[#2a3142] bg-[#12151d]/60">
+          <label className="block text-[10px] uppercase tracking-wider text-[#9ca3af] font-semibold">
+            Motor de Validación (PHB / DMG 2014)
+          </label>
+          <button
+            onClick={() => setStrictMode(!strictMode)}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs font-semibold transition-all ${
+              strictMode
+                ? 'bg-[#10b981]/10 border-[#10b981]/50 text-[#10b981]'
+                : 'bg-amber-500/10 border-amber-500/50 text-amber-400'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              {strictMode ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              {strictMode ? 'Modo Estricto Oficial' : 'Modo Homebrew'}
+            </span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0d0f14]">
+              {strictMode ? 'RAW' : 'FLEX'}
+            </span>
+          </button>
+          <p className="text-[11px] text-[#9ca3af] leading-tight">
+            {strictMode
+              ? 'Bloquea el guardado si se infringe cualquier regla del PHB o DMG.'
+              : 'Permite excepciones homebrew marcándolas con advertencias.'}
+          </p>
         </div>
 
-        {/* Navegación de 5 Pestañas */}
+        {/* Navegación */}
         <nav className="p-3 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;

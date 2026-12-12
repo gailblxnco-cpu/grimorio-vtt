@@ -100,5 +100,14 @@ export const EMPTY_WORLD_ENTRY = {
   divineRank: 'Deidad Intermedia',
   role: 'Aliado / PNJ',
   location: '',
+  appearance: '',
+  highAbility: '',
+  lowAbility: '',
+  talent: '',
+  mannerism: '',
+  interactionTrait: '',
+  ideal: '',
+  bond: '',
+  flaw: '',
   summary: ''
 };

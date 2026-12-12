@@ -1,27 +1,30 @@
 import React, { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { BACKGROUNDS_2024, EMPTY_CHARACTER, PROFICIENCY_BONUS } from '../../data';
+import { BACKGROUNDS_2014, EMPTY_CHARACTER, PROFICIENCY_BONUS } from '../../data';
 import { calculatePointBuySpent, validateCharacterRules } from '../../logic';
 import { useCampaign } from '../../context/CampaignContext';
 import CharacterList from './CharacterList';
 import CharacterForm from './CharacterForm';
 import CharacterAuditPanel from './CharacterAuditPanel';
 
-/** Pestaña 2: Forja de Personajes con auditoría en vivo y bloqueo por infracción de reglas. */
+/** Pestaña 2: Forja de Personajes con auditoría en vivo (D&D 5e — Edición 2014). */
 export default function CharacterForgeTab() {
   const { edition, strictMode, campaign, saveCharacter, deleteCharacter } = useCampaign();
   const [draft, setDraft] = useState({ ...EMPTY_CHARACTER, id: `char-${Date.now()}` });
   const [isEditingExisting, setIsEditingExisting] = useState(false);
 
-  const validation = useMemo(() => validateCharacterRules(draft, edition), [draft, edition]);
+  const validation = useMemo(() => validateCharacterRules(draft), [draft]);
   const pbInfo = useMemo(() => calculatePointBuySpent(draft.baseStats), [draft.baseStats]);
   const totalLevel =
     Number(draft.primaryLevel || 1) + (draft.secondaryClassId ? Number(draft.secondaryLevel || 0) : 0);
   const profBonus = PROFICIENCY_BONUS[Math.min(20, Math.max(1, totalLevel))];
-  const selectedBg = BACKGROUNDS_2024.find((b) => b.id === draft.backgroundId);
+  const selectedBg = BACKGROUNDS_2014.find((b) => b.id === draft.backgroundId);
 
   const handleLoadCharacter = (char) => {
-    setDraft({ ...char });
+    setDraft({
+      ...EMPTY_CHARACTER,
+      ...char
+    });
     setIsEditingExisting(true);
   };
 
@@ -49,10 +52,10 @@ export default function CharacterForgeTab() {
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2a3142]">
         <div>
           <h2 className="font-serif text-2xl md:text-3xl font-bold text-[#d4af37]">
-            Forja de Personajes ({edition === '2024' ? 'D&D 2024' : 'D&D 2014'})
+            Forja de Personajes (D&amp;D 5e — Edición 2014)
           </h2>
           <p className="text-sm text-[#9ca3af] mt-1">
-            Auditoría automática de Compra de Puntos, Arreglo Estándar, Trasfondos, Multiclase y Conjuros.
+            Auditoría automática de Compra de Puntos, Arreglo Estándar, Razas/Subrazas, Multiclase y Conjuros.
           </p>
         </div>
         <button
@@ -75,7 +78,6 @@ export default function CharacterForgeTab() {
         <CharacterForm
           draft={draft}
           setDraft={setDraft}
-          edition={edition}
           validation={validation}
           pbInfo={pbInfo}
           totalLevel={totalLevel}
@@ -84,7 +86,6 @@ export default function CharacterForgeTab() {
         />
 
         <CharacterAuditPanel
-          edition={edition}
           validation={validation}
           canSave={canSave}
           isEditingExisting={isEditingExisting}
