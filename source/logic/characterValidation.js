@@ -94,10 +94,18 @@ export function computeFinalStats(char, edition) {
 /** Audita un personaje completo frente a las reglas oficiales del PHB 2024 / 2014. */
 export function validateCharacterRules(char, edition) {
   const errors = [];
+  const warnings = [];
   const finalStats = computeFinalStats(char, edition);
 
   if (!char.name || !char.name.trim()) {
     errors.push('El personaje debe tener un nombre válido.');
+  }
+
+  // 0. Valores enteros (evita NaN, decimales o campos vacíos)
+  for (const k of ABILITY_KEYS) {
+    if (!Number.isInteger(char.baseStats[k])) {
+      errors.push(`La puntuación base de ${ABILITY_NAMES[k]} debe ser un número entero.`);
+    }
   }
 
   // 1. Rango base en Compra de Puntos o Arreglo Estándar
@@ -111,6 +119,18 @@ export function validateCharacterRules(char, edition) {
         );
       }
     }
+  }
+
+  // 1b. Tiradas manuales: 4d6 descartando el menor da valores entre 3 y 18
+  if (char.statMethod === 'manual') {
+    for (const k of ABILITY_KEYS) {
+      if (char.baseStats[k] < 3 || char.baseStats[k] > 18) {
+        errors.push(
+          `Atributo base ${ABILITY_NAMES[k]} (${char.baseStats[k]}) fuera del rango posible de una tirada [3–18].`
+        );
+      }
+    }
+    warnings.push('Las tiradas manuales no se pueden comprobar: el Director debe confirmar que son reales.');
   }
 
   // 2. Compra de 27 puntos
@@ -157,12 +177,27 @@ export function validateCharacterRules(char, edition) {
     }
   }
 
-  // 5. Límite oficial de 20 en atributos finales (salvo épico nivel 20)
-  const totalLevel = Number(char.primaryLevel || 1) + (char.secondaryClassId ? Number(char.secondaryLevel || 0) : 0);
-  const maxStatCap = totalLevel >= 20 ? 24 : 20;
+  // 5. Niveles y límite de características
+  const level1 = Number(char.primaryLevel ?? 1);
+  const level2 = char.secondaryClassId ? Number(char.secondaryLevel ?? 0) : 0;
+  const totalLevel = level1 + level2;
+  if (!Number.isInteger(level1) || level1 < 1 || level1 > 20) {
+    errors.push(`El nivel de la clase principal (${char.primaryLevel}) debe estar entre 1 y 20.`);
+  }
+  if (char.secondaryClassId && (!Number.isInteger(level2) || level2 < 1 || level2 > 19)) {
+    errors.push(`El nivel de la segunda clase (${char.secondaryLevel}) debe estar entre 1 y 19.`);
+  }
+  if (totalLevel > 20) {
+    errors.push(`El nivel total (${totalLevel}) supera el máximo oficial de 20.`);
+  }
+
+  // Límite de 20 en cualquier característica; el Bárbaro de nivel 20 llega a 25 en FUE y CON (Campeón Primigenio).
+  const barbarianLevel =
+    (char.primaryClassId === 'barbaro' ? level1 : 0) + (char.secondaryClassId === 'barbaro' ? level2 : 0);
   for (const k of ABILITY_KEYS) {
-    if (finalStats[k] > maxStatCap) {
-      errors.push(`La puntuación final de ${ABILITY_NAMES[k]} (${finalStats[k]}) supera el límite oficial de ${maxStatCap}.`);
+    const cap = barbarianLevel >= 20 && (k === 'FUE' || k === 'CON') ? 25 : 20;
+    if (finalStats[k] > cap) {
+      errors.push(`La puntuación final de ${ABILITY_NAMES[k]} (${finalStats[k]}) supera el límite oficial de ${cap}.`);
     }
   }
 
@@ -190,21 +225,53 @@ export function validateCharacterRules(char, edition) {
     checkClassReq(char.secondaryClassId);
   }
 
-  // 7. Nivel máximo de conjuros seleccionados
+  // 7. Conjuros: deben pertenecer a la lista de tus clases (o a la de Iniciado en la Magia)
+  //    y no superar el nivel máximo de espacio de conjuro disponible.
   const maxSpellLevel = getMaxSpellSlotLevel(
     char.primaryClassId,
-    Number(char.primaryLevel || 1),
+    level1,
     char.secondaryClassId,
-    Number(char.secondaryLevel || 0)
+    level2
   );
+  const classIds = [char.primaryClassId, level2 > 0 ? char.secondaryClassId : null].filter(Boolean);
+  const classNames = classIds.map((id) => CLASSES_DATA.find((c) => c.id === id)?.name || id).join(' / ');
+  const bgForSpells = BACKGROUNDS_2024.find((b) => b.id === char.backgroundId);
+  const miClass = edition === '2024' ? bgForSpells?.magicInitiate : null;
+  let miCantrips = 0;
+  let miFirstLevel = 0;
+
   (char.spells || []).forEach((spName) => {
     const sp = SPELLS_CATALOG.find((s) => s.name === spName);
-    if (sp && sp.level > maxSpellLevel) {
+    if (!sp) {
+      warnings.push(`El conjuro "${spName}" no está en el catálogo y no se pudo verificar.`);
+      return;
+    }
+    const onClassList = classIds.some((id) => sp.classes.includes(id));
+    if (onClassList) {
+      if (sp.level > maxSpellLevel) {
+        errors.push(
+          `El conjuro "${sp.name}" (Nivel ${sp.level}) supera tu espacio de conjuro máximo disponible (Nivel ${maxSpellLevel}).`
+        );
+      }
+    } else if (miClass && sp.classes.includes(miClass) && sp.level <= 1) {
+      if (sp.level === 0) miCantrips += 1;
+      else miFirstLevel += 1;
+    } else {
       errors.push(
-        `El conjuro "${sp.name}" (Nivel ${sp.level}) supera tu espacio de conjuro máximo disponible (Nivel ${maxSpellLevel}).`
+        `El conjuro "${sp.name}" no está en la lista de conjuros de tu clase (${classNames || 'sin clase lanzadora'}).`
       );
     }
   });
 
-  return { isValid: errors.length === 0, errors, finalStats, maxSpellLevel };
+  if (miClass) {
+    const miName = CLASSES_DATA.find((c) => c.id === miClass)?.name || miClass;
+    if (miCantrips > 2) {
+      errors.push(`Iniciado en la Magia (${miName}) permite solo 2 trucos de otra lista (elegiste ${miCantrips}).`);
+    }
+    if (miFirstLevel > 1) {
+      errors.push(`Iniciado en la Magia (${miName}) permite solo 1 conjuro de nivel 1 de otra lista (elegiste ${miFirstLevel}).`);
+    }
+  }
+
+  return { isValid: errors.length === 0, errors, warnings, finalStats, maxSpellLevel };
 }

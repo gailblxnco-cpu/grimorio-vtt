@@ -97,9 +97,16 @@ export default function CharacterForm({
             min={1}
             max={20}
             value={draft.primaryLevel}
-            onChange={(e) =>
-              setDraft({ ...draft, primaryLevel: Math.max(1, Math.min(20, Number(e.target.value))) })
-            }
+            onChange={(e) => {
+              const lvl = Math.max(1, Math.min(20, Number(e.target.value)));
+              setDraft({
+                ...draft,
+                primaryLevel: lvl,
+                secondaryLevel: draft.secondaryClassId
+                  ? Math.min(Number(draft.secondaryLevel || 1), Math.max(1, 20 - lvl))
+                  : draft.secondaryLevel
+              });
+            }}
             className="w-full px-2.5 py-2 rounded bg-[#151922] border border-[#2a3142] text-xs text-[#ece6d8]"
           />
         </div>
@@ -139,10 +146,13 @@ export default function CharacterForm({
             <input
               type="number"
               min={1}
-              max={19}
+              max={Math.max(1, 20 - Number(draft.primaryLevel || 1))}
               value={draft.secondaryLevel}
               onChange={(e) =>
-                setDraft({ ...draft, secondaryLevel: Math.max(1, Math.min(19, Number(e.target.value))) })
+                setDraft({
+                  ...draft,
+                  secondaryLevel: Math.max(1, Math.min(Math.max(1, 20 - Number(draft.primaryLevel || 1)), Number(e.target.value)))
+                })
               }
               className="w-full px-2.5 py-2 rounded bg-[#151922] border border-[#2a3142] text-xs text-[#ece6d8]"
             />
@@ -351,7 +361,9 @@ export default function CharacterForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-2 rounded-lg bg-[#0d0f14] border border-[#2a3142]">
           {SPELLS_CATALOG.map((sp) => {
             const selected = draft.spells.includes(sp.name);
-            const tooHigh = sp.level > validation.maxSpellLevel;
+            const classIds = [draft.primaryClassId, draft.secondaryClassId].filter(Boolean);
+            const onList = classIds.some((id) => sp.classes.includes(id)) || sp.classes.includes(selectedBg?.magicInitiate);
+            const tooHigh = sp.level > validation.maxSpellLevel || !onList;
             return (
               <button
                 key={sp.name}

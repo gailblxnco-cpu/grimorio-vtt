@@ -140,18 +140,18 @@ export const CLASSES_DATA = [
 ];
 
 export const BACKGROUNDS_2024 = [
-  { id: 'acolito', name: 'Acólito', allowedStats: ['INT', 'SAB', 'CAR'], originFeat: 'Iniciado en la Magia (Clérigo)', skills: ['Perspicacia', 'Religión'] },
+  { id: 'acolito', name: 'Acólito', allowedStats: ['INT', 'SAB', 'CAR'], originFeat: 'Iniciado en la Magia (Clérigo)', magicInitiate: 'clerigo', skills: ['Perspicacia', 'Religión'] },
   { id: 'artesano', name: 'Artesano', allowedStats: ['FUE', 'DES', 'INT'], originFeat: 'Fabricante (Crafter)', skills: ['Investigación', 'Persuasión'] },
   { id: 'charlatan', name: 'Charlatán', allowedStats: ['DES', 'CON', 'CAR'], originFeat: 'Habilidoso (Skilled)', skills: ['Engaño', 'Juego de Manos'] },
   { id: 'criminal', name: 'Criminal', allowedStats: ['DES', 'CON', 'INT'], originFeat: 'Alerta (Alert)', skills: ['Juego de Manos', 'Sigilo'] },
   { id: 'animador', name: 'Animador', allowedStats: ['FUE', 'DES', 'CAR'], originFeat: 'Músico (Musician)', skills: ['Acrobacias', 'Interpretación'] },
   { id: 'granjero', name: 'Granjero', allowedStats: ['FUE', 'CON', 'SAB'], originFeat: 'Duro (Tough)', skills: ['Trato con Animales', 'Naturaleza'] },
   { id: 'guardia', name: 'Guardia', allowedStats: ['FUE', 'INT', 'SAB'], originFeat: 'Alerta (Alert)', skills: ['Atletismo', 'Percepción'] },
-  { id: 'guia', name: 'Guía', allowedStats: ['DES', 'CON', 'SAB'], originFeat: 'Iniciado en la Magia (Druida)', skills: ['Sigilo', 'Supervivencia'] },
+  { id: 'guia', name: 'Guía', allowedStats: ['DES', 'CON', 'SAB'], originFeat: 'Iniciado en la Magia (Druida)', magicInitiate: 'druida', skills: ['Sigilo', 'Supervivencia'] },
   { id: 'ermitano', name: 'Ermitaño', allowedStats: ['CON', 'SAB', 'CAR'], originFeat: 'Sanador (Healer)', skills: ['Medicina', 'Religión'] },
   { id: 'mercader', name: 'Mercader', allowedStats: ['CON', 'INT', 'CAR'], originFeat: 'Afortunado (Lucky)', skills: ['Trato con Animales', 'Persuasión'] },
   { id: 'noble', name: 'Noble', allowedStats: ['FUE', 'INT', 'CAR'], originFeat: 'Habilidoso (Skilled)', skills: ['Historia', 'Persuasión'] },
-  { id: 'sabio', name: 'Sabio', allowedStats: ['CON', 'INT', 'SAB'], originFeat: 'Iniciado en la Magia (Mago)', skills: ['Arcanos', 'Historia'] },
+  { id: 'sabio', name: 'Sabio', allowedStats: ['CON', 'INT', 'SAB'], originFeat: 'Iniciado en la Magia (Mago)', magicInitiate: 'mago', skills: ['Arcanos', 'Historia'] },
   { id: 'marinero', name: 'Marinero', allowedStats: ['FUE', 'DES', 'SAB'], originFeat: 'Camorrista de Taberna', skills: ['Acrobacias', 'Percepción'] },
   { id: 'escriba', name: 'Escriba', allowedStats: ['DES', 'INT', 'SAB'], originFeat: 'Habilidoso (Skilled)', skills: ['Investigación', 'Percepción'] },
   { id: 'soldado', name: 'Soldado', allowedStats: ['FUE', 'DES', 'CON'], originFeat: 'Atacante Salvaje', skills: ['Atletismo', 'Intimidación'] },

@@ -49,6 +49,17 @@ export default function CharacterAuditPanel({
           </ul>
         )}
 
+        {validation.warnings && validation.warnings.length > 0 && (
+          <ul className="mt-3 space-y-2 text-xs text-[#fcd34d]">
+            {validation.warnings.map((w, idx) => (
+              <li key={idx} className="p-2 rounded bg-[#0d0f14]/80 border border-[#f59e0b]/40 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-[#f59e0b] shrink-0 mt-0.5" />
+                <span>{w}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="mt-5 pt-4 border-t border-[#2a3142]">
           <button
             type="button"
