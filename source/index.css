@@ -1,8 +1,208 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-html,
-body {
-  background: #0d0f14;
+:root {
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Paleta Editorial Cálida */
+  --bg-parchment: #faf6ee;
+  --bg-ivory: #f3ece0;
+  --bg-ivory-hover: #eae0d0;
+  --border-stone: #ddd2c0;
+
+  --bg-espresso: #1c1713;
+  --bg-espresso-card: #26201b;
+  --bg-espresso-hover: #322a23;
+  --border-espresso: #3b322a;
+
+  --accent-sand: #e8c688;
+  --accent-sand-hover: #dfb76e;
+  --accent-bronze: #8c6229;
+
+  --ink-dark: #1c1713;
+  --ink-muted: #6e6358;
+  --ink-cream: #faf6ee;
+  --ink-cream-muted: #b5aa9c;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-parchment);
+    color: var(--ink-dark);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-serif {
+    font-family: var(--font-serif) !important;
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    line-height: 1.08;
+  }
+}
+
+/* =========================================================
+   1. BARRA LATERAL (Espresso Arquitectónico Oscuro)
+   ========================================================= */
+aside {
+  background-color: var(--bg-espresso) !important;
+  border-color: var(--border-espresso) !important;
+  color: var(--ink-cream) !important;
+}
+
+aside .bg-\[\#0d0f14\],
+aside .bg-\[\#12151d\]\/60,
+aside .bg-\[\#12151d\]\/80 {
+  background-color: #15110e !important;
+}
+
+aside .bg-\[\#1e2433\],
+aside .hover\:bg-\[\#1e2433\]:hover,
+aside .hover\:bg-\[\#1e2433\]\/50:hover {
+  background-color: var(--bg-espresso-card) !important;
+}
+
+aside .hover\:bg-\[\#283044\]:hover {
+  background-color: var(--bg-espresso-hover) !important;
+}
+
+aside .border-\[\#2a3142\] {
+  border-color: var(--border-espresso) !important;
+}
+
+aside .text-\[\#d4af37\],
+aside .border-\[\#d4af37\]\/40,
+aside .border-\[\#d4af37\]\/50 {
+  color: var(--accent-sand) !important;
+  border-color: rgba(232, 198, 136, 0.45) !important;
+}
+
+aside .text-\[\#ece6d8\],
+aside .text-\[\#ece6d8\]\/80 {
+  color: var(--ink-cream) !important;
+}
+
+aside .text-\[\#9ca3af\] {
+  color: var(--ink-cream-muted) !important;
+}
+
+/* =========================================================
+   2. ÁREA PRINCIPAL (Crema Pergamino, Marfil y Arena Dorada)
+   ========================================================= */
+main,
+.min-h-screen.bg-\[\#0d0f14\] {
+  background-color: var(--bg-parchment) !important;
+  color: var(--ink-dark) !important;
+}
+
+/* Tarjetas y contenedores */
+main .bg-\[\#151922\] {
+  background-color: var(--bg-ivory) !important;
+}
+
+/* Cajas internas, inputs y selects */
+main .bg-\[\#0d0f14\],
+main .bg-\[\#0d0f14\]\/60,
+main .bg-\[\#0d0f14\]\/80,
+main .bg-\[\#0d0f14\]\/50 {
+  background-color: var(--bg-parchment) !important;
+}
+
+main .bg-\[\#1e2433\],
+main .hover\:bg-\[\#1e2433\]:hover,
+main .hover\:bg-\[\#1e2433\]\/40:hover {
+  background-color: var(--bg-ivory-hover) !important;
+}
+
+main .hover\:bg-\[\#283044\]:hover {
+  background-color: #e2d5c1 !important;
+}
+
+/* Bordes piedra cálida */
+main .border-\[\#2a3142\] {
+  border-color: var(--border-stone) !important;
+}
+
+/* Textos en tinta espresso y piedra */
+main .text-\[\#ece6d8\],
+main .text-\[\#ece6d8\]\/80 {
+  color: var(--ink-dark) !important;
+}
+
+main .text-\[\#9ca3af\] {
+  color: var(--ink-muted) !important;
+}
+
+/* Encabezados y acentos dorados en fondo claro */
+main h2.text-\[\#d4af37\],
+main h3.text-\[\#d4af37\],
+main strong.text-\[\#d4af37\],
+main span.text-\[\#d4af37\],
+main div.text-\[\#d4af37\],
+main code.text-\[\#d4af37\] {
+  color: var(--accent-bronze) !important;
+}
+
+/* Botones principales tipo píldora en Arena Dorada (#E8C688) */
+main button.bg-\[\#d4af37\] {
+  background-color: var(--accent-sand) !important;
+  color: var(--ink-dark) !important;
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(28, 23, 19, 0.08);
+}
+
+main button.bg-\[\#d4af37\]:hover,
+main button.hover\:bg-\[\#e5c158\]:hover {
+  background-color: var(--accent-sand-hover) !important;
+}
+
+main .bg-\[\#d4af37\]\/15,
+main .bg-\[\#d4af37\]\/20 {
+  background-color: rgba(232, 198, 136, 0.35) !important;
+}
+
+main .border-\[\#d4af37\],
+main .border-\[\#d4af37\]\/40,
+main .border-\[\#d4af37\]\/50,
+main .focus\:border-\[\#d4af37\]:focus {
+  border-color: #c79c52 !important;
+}
+
+/* Estados legibles sobre fondo claro (verde bosque y terracota) */
+main .text-\[\#10b981\],
+main .text-\[\#6ee7b7\] {
+  color: #1f6e4b !important;
+}
+
+main .bg-\[\#12221c\]\/60,
+main .bg-\[\#10b981\]\/20 {
+  background-color: rgba(31, 110, 75, 0.1) !important;
+}
+
+main .text-\[\#ef4444\],
+main .text-\[\#fca5a5\] {
+  color: #a63228 !important;
+}
+
+main .bg-\[\#1e1518\],
+main .bg-\[\#1e1518\]\/80,
+main .bg-\[\#ef4444\]\/20 {
+  background-color: rgba(166, 50, 40, 0.09) !important;
+}
+
+main .text-\[\#fcd34d\] {
+  color: #8c5811 !important;
+}
+
+/* Inputs y selects limpios */
+main input,
+main select,
+main textarea {
+  color: var(--ink-dark) !important;
 }
