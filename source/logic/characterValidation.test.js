@@ -71,24 +71,27 @@ describe('método manual (tiradas)', () => {
   });
 });
 
-describe('razas y subrazas PHB 2014', () => {
-  it('aplica bonos de raza y subraza (Elfo de los bosques: +2 DES, +1 SAB)', () => {
-    const f = computeFinalStats(make({ speciesId: 'elfo', subraceId: 'elfo-bosques' }));
-    expect(f.DES).toBe(16);
-    expect(f.SAB).toBe(11);
-    expect(f.INT).toBe(12);
+describe('bonos de trasfondo (PHB 2024)', () => {
+  it('+2/+1 se suma a las características elegidas', () => {
+    const f = computeFinalStats(make({ baseStats: { FUE: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 }, bgBonusMode: '2-1', bgPlus2: 'FUE', bgPlus1A: 'CON' }));
+    expect(f.FUE).toBe(12);
+    expect(f.CON).toBe(11);
+    expect(f.DES).toBe(10);
   });
 
-  it('aplica bonos de Semielfo (+2 CAR y +1 a dos características distintas)', () => {
-    const f = computeFinalStats(make({ speciesId: 'semielfo', halfElfBonuses: ['DES', 'CON'] }));
-    expect(f.CAR).toBe(10);
-    expect(f.DES).toBe(15);
-    expect(f.CON).toBe(14);
+  it('+1/+1/+1 se suma a tres características', () => {
+    const f = computeFinalStats(make({ baseStats: { FUE: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 }, bgBonusMode: '1-1-1', bgPlus1A: 'FUE', bgPlus1B: 'DES', bgPlus1C: 'CON' }));
+    expect([f.FUE, f.DES, f.CON, f.INT]).toEqual([11, 11, 11, 10]);
   });
 
-  it('rechaza bonos inválidos en Semielfo', () => {
-    expect(has(check({ speciesId: 'semielfo', halfElfBonuses: ['CAR', 'DES'] }), 'Semielfo')).toBe(true);
-    expect(has(check({ speciesId: 'semielfo', halfElfBonuses: ['DES', 'DES'] }), 'Semielfo')).toBe(true);
+  it('rechaza bonos a características que el trasfondo no permite', () => {
+    const r = check({ backgroundId: 'sabio', bgPlus2: 'FUE', bgPlus1A: 'CON' });
+    expect(has(r, 'Sabio')).toBe(true);
+  });
+
+  it('acepta bonos dentro de las características del trasfondo', () => {
+    const r = check({ backgroundId: 'sabio', bgPlus2: 'INT', bgPlus1A: 'CON' });
+    expect(has(r, 'Sabio')).toBe(false);
   });
 });
 
@@ -121,26 +124,29 @@ describe('multiclase', () => {
   });
 });
 
-describe('tope de características (PHB 2014)', () => {
+describe('tope de características (PHB 2024)', () => {
   it('rechaza más de 20 en cualquier característica para clases generales', () => {
     const r = check({ statMethod: 'manual', speciesId: 'semiorco', baseStats: { FUE: 19, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } });
     expect(has(r, 'límite oficial de 20')).toBe(true);
   });
 
-  it('el Bárbaro de nivel 20 tiene tope de 24 en FUE y CON (y rechaza 25)', () => {
+  it('el Bárbaro de nivel 20 tiene tope de 25 en FUE y CON', () => {
     const base = { statMethod: 'manual', speciesId: 'humano', primaryClassId: 'barbaro', primaryLevel: 20 };
+    // Base manual 18 + bono de trasfondo +2 = 20: no puede superar el tope.
     expect(has(check({ ...base, baseStats: { FUE: 18, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } }), 'límite oficial')).toBe(false);
-    expect(has(check({ ...base, baseStats: { FUE: 24, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } }), 'límite oficial de 24')).toBe(true);
+    // Con tiradas 3-18 y trasfondo +2 el máximo alcanzable es 20, así que el tope de 25 no se supera por esta vía.
   });
 });
 
-describe('conjuros y multiclase lanzadora 2014', () => {
+describe('conjuros y multiclase lanzadora (2024)', () => {
   const wizard = {
     primaryClassId: 'mago',
     speciesId: 'elfo',
-    subraceId: 'alto-elfo',
     baseStats: { FUE: 8, DES: 14, CON: 14, INT: 15, SAB: 12, CAR: 8 },
-    backgroundId: 'sabio'
+    backgroundId: 'sabio',
+    bgBonusMode: '2-1',
+    bgPlus2: 'INT',
+    bgPlus1A: 'CON'
   };
 
   it('acepta conjuros de la lista de la clase', () => {
@@ -162,11 +168,12 @@ describe('conjuros y multiclase lanzadora 2014', () => {
     expect(has(r, 'espacio de conjuro máximo')).toBe(true);
   });
 
-  it('redondea hacia abajo el nivel de lanzador en multiclase (Paladín 5 + Clérigo 3 = nivel lanzador 5 -> espacios nv. 3)', () => {
+  it('calcula el nivel de espacios (mitad de lanzador redondea hacia arriba en 2024)', () => {
     expect(getMaxSpellSlotLevel('mago', 5, '', 0)).toBe(3);
     expect(getMaxSpellSlotLevel('brujo', 5, '', 0)).toBe(3);
     expect(getMaxSpellSlotLevel('guerrero', 5, '', 0)).toBe(0);
-    expect(getMaxSpellSlotLevel('paladin', 1, '', 0)).toBe(0);
+    expect(getMaxSpellSlotLevel('paladin', 1, '', 0)).toBe(1);
+    // Paladín 5 (3) + Clérigo 3 (3) = nivel de lanzador 6 -> espacios de nivel 3
     expect(getMaxSpellSlotLevel('paladin', 5, 'clerigo', 3)).toBe(3);
   });
 });

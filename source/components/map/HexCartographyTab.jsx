@@ -3,17 +3,20 @@ import { Upload } from 'lucide-react';
 import { useCampaign } from '../../context/CampaignContext';
 import HexMapCanvas from './HexMapCanvas';
 import TravelScaleCalculator from './TravelScaleCalculator';
+import { newId } from '../../lib/ids';
+
+const MAX_MAP_IMAGE_BYTES = 1.5 * 1024 * 1024;
 
 /** Pestaña 4: Cartografía Hexagonal y Calculadora de Escalas (DMG Cap. 1). */
 export default function HexCartographyTab() {
-  const { campaign, updateMapData, navigateToWikiEntry } = useCampaign();
+  const { campaign, updateMapData, navigateToWikiEntry, notify } = useCampaign();
   const { mapData, worldEntries } = campaign;
   const [selectedEntryId, setSelectedEntryId] = useState(worldEntries[0]?.id || '');
 
   const handleAddPin = (x, y) => {
     const linkedEntry = worldEntries.find((ent) => ent.id === selectedEntryId);
     const newPin = {
-      id: `pin-${Date.now()}`,
+      id: newId('pin'),
       x,
       y,
       entryId: linkedEntry?.id || '',
@@ -37,7 +40,16 @@ export default function HexCartographyTab() {
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
+      notify('Formato no admitido. Usa PNG, JPG, WEBP o GIF.', 'error');
+      return;
+    }
+    if (file.size > MAX_MAP_IMAGE_BYTES) {
+      notify(`La imagen pesa ${(file.size / 1048576).toFixed(1)} MB; el máximo es 1.5 MB para que quepa en el navegador.`, 'error');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       updateMapData({ ...mapData, customImage: ev.target.result });

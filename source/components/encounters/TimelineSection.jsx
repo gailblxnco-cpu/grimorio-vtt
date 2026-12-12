@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Calendar } from 'lucide-react';
 import { EARTHSHAKE_CATEGORIES } from '../../data';
+import { newId } from '../../lib/ids';
 
 export default function TimelineSection({ calendar, onUpdateCalendar }) {
   const [newEvent, setNewEvent] = useState({
@@ -14,7 +15,7 @@ export default function TimelineSection({ calendar, onUpdateCalendar }) {
 
   const handleAddTimelineEvent = () => {
     if (!newEvent.title.trim()) return;
-    const ev = { ...newEvent, id: `ev-${Date.now()}` };
+    const ev = { ...newEvent, id: newId('ev') };
     onUpdateCalendar({
       ...calendar,
       events: [...calendar.events, ev]

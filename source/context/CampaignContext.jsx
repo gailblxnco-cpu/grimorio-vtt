@@ -1,20 +1,16 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import * as dataModule from '../data';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { TAB_ROUTES } from '../config/navigation';
+import { generateInviteCode, newId } from '../lib/ids';
+import { storage } from '../lib/storage';
+import {
+  demoCampaignContent,
+  emptyCampaignContent,
+  normalizeCampaign,
+  parseStoredCampaigns,
+  sanitizeCampaignContent
+} from '../logic/campaignSchema';
 
 const CampaignContext = createContext(null);
-
-const BASE_CAMPAIGN =
-  dataModule.INITIAL_CAMPAIGN ||
-  dataModule.DEMO_CAMPAIGN ||
-  dataModule.DEFAULT_CAMPAIGN || {
-    worldName: 'La Corona de Valoria',
-    title: 'La Corona de Valoria',
-    characters: dataModule.INITIAL_CHARACTERS || dataModule.DEMO_CHARACTERS || [],
-    worldEntries: dataModule.INITIAL_WORLD_ENTRIES || dataModule.DEMO_WORLD_ENTRIES || [],
-    calendar: { year: 1492, month: 'Mirtul', day: 12, hour: 9 },
-    hexMap: { scaleMiles: 6, hexes: [] }
-  };
 
 const STORAGE_KEYS = {
   USER: 'grimorio_vtt_user_v1',
@@ -22,96 +18,83 @@ const STORAGE_KEYS = {
   ACTIVE_ID: 'grimorio_vtt_active_campaign_v1'
 };
 
-const generateInviteCode = () =>
-  `GRM-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+const parseSavedUser = () => {
+  try {
+    const saved = JSON.parse(storage.get(STORAGE_KEYS.USER));
+    const validRole = saved?.role === 'dm' || saved?.role === 'player';
+    return saved && typeof saved.id === 'string' && typeof saved.name === 'string' && saved.name.trim() && validRole
+      ? { id: saved.id, name: saved.name.trim().slice(0, 40), role: saved.role }
+      : null;
+  } catch {
+    return null;
+  }
+};
 
-const normalizeCampaign = (raw, index = 0) => ({
-  ...BASE_CAMPAIGN,
-  ...raw,
-  id: raw.id || `camp-${Date.now()}-${index}`,
-  title: raw.title || raw.name || 'Crónicas de Valoria',
-  startedAt: raw.startedAt || '12/12/2026',
-  inviteCode: raw.inviteCode || generateInviteCode(),
-  isActive: raw.isActive !== undefined ? raw.isActive : true,
-  dmName: raw.dmName || 'Dungeon Master',
-  players: Array.isArray(raw.players) ? raw.players : ['Kaelen', 'Lyra']
-});
+const buildDefaultCampaigns = () => [
+  normalizeCampaign({
+    ...demoCampaignContent(),
+    id: 'camp-default-1',
+    title: 'La Corona de Valoria',
+    inviteCode: generateInviteCode(),
+    isActive: true
+  })
+];
 
 export function CampaignProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.USER);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [currentUser, setCurrentUser] = useState(parseSavedUser);
 
-  const [campaigns, setCampaigns] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.CAMPAIGNS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map(normalizeCampaign);
-        }
-      }
-    } catch {
-      // Fallback a campaña inicial
-    }
-    return [
-      normalizeCampaign({
-        ...BASE_CAMPAIGN,
-        id: 'camp-default-1',
-        title: BASE_CAMPAIGN.title || 'La Corona de Valoria',
-        startedAt: '12/12/2026',
-        inviteCode: 'VAL-2026',
-        isActive: true
-      })
-    ];
-  });
+  const [campaigns, setCampaigns] = useState(
+    () => parseStoredCampaigns(storage.get(STORAGE_KEYS.CAMPAIGNS)) || buildDefaultCampaigns()
+  );
 
-  const [activeCampaignId, setActiveCampaignId] = useState(() => {
-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_ID) || null;
-  });
+  const [activeCampaignId, setActiveCampaignId] = useState(() => storage.get(STORAGE_KEYS.ACTIVE_ID) || null);
 
   const [activeTab, setActiveTab] = useState(TAB_ROUTES.WORLD);
   const [edition, setEdition] = useState('2024');
   const [strictMode, setStrictMode] = useState(true);
-  const [userRole, setUserRole] = useState(currentUser?.role || 'dm');
+  const [userRole, setUserRole] = useState(currentUser?.role || 'player');
   const [selectedWikiEntryName, setSelectedWikiEntryName] = useState(null);
   const [toast, setToast] = useState(null);
 
+  const saveFailedRef = useRef(false);
+  const toastTimerRef = useRef(null);
+
   useEffect(() => {
-    if (currentUser) {
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
-    } else {
-      localStorage.removeItem(STORAGE_KEYS.USER);
-    }
+    if (currentUser) storage.set(STORAGE_KEYS.USER, JSON.stringify(currentUser));
+    else storage.remove(STORAGE_KEYS.USER);
   }, [currentUser]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(campaigns));
+    let ok = false;
+    try {
+      ok = storage.set(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(campaigns));
+    } catch {
+      ok = false;
+    }
+    if (!ok && !saveFailedRef.current) {
+      saveFailedRef.current = true;
+      notify('No se pudo guardar en este navegador (almacenamiento lleno o bloqueado). Exporta un respaldo JSON.', 'error');
+    }
+    if (ok) saveFailedRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaigns]);
 
   useEffect(() => {
-    if (activeCampaignId) {
-      localStorage.setItem(STORAGE_KEYS.ACTIVE_ID, activeCampaignId);
-    } else {
-      localStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
-    }
+    if (activeCampaignId) storage.set(STORAGE_KEYS.ACTIVE_ID, activeCampaignId);
+    else storage.remove(STORAGE_KEYS.ACTIVE_ID);
   }, [activeCampaignId]);
 
   const notify = (msg, type = 'success') => {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3200);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), type === 'error' ? 6000 : 3200);
   };
 
   const loginUser = ({ name, role = 'player' }) => {
     const cleanName = name.trim();
     if (!cleanName) return;
     const session = {
-      id: `usr-${Date.now()}`,
+      id: newId('usr'),
       name: cleanName,
       role
     };
@@ -137,27 +120,20 @@ export function CampaignProvider({ children }) {
   };
 
   const resetToDemo = () => {
-    updateActiveCampaign((c) => ({
-      ...c,
-      worldEntries: BASE_CAMPAIGN.worldEntries || [],
-      characters: BASE_CAMPAIGN.characters || [],
-      calendar: BASE_CAMPAIGN.calendar || c.calendar,
-      hexMap: BASE_CAMPAIGN.hexMap || c.hexMap
-    }));
+    const { content } = sanitizeCampaignContent(demoCampaignContent());
+    updateActiveCampaign((c) => ({ ...c, ...content }));
     notify('Datos de ejemplo restaurados en esta campaña.');
   };
 
   const createCampaign = ({ title, description = '', premade = false }) => {
-    const today = new Date().toLocaleDateString('es-MX');
     const newCamp = normalizeCampaign({
-      ...(premade ? BASE_CAMPAIGN : { ...BASE_CAMPAIGN, worldEntries: [], characters: [] }),
-      id: `camp-${Date.now()}`,
+      ...(premade ? demoCampaignContent() : emptyCampaignContent()),
+      id: newId('camp'),
       title: title.trim() || 'Nueva Campaña',
       description,
-      startedAt: today,
       inviteCode: generateInviteCode(),
       dmName: currentUser?.name || 'Dungeon Master',
-      players: currentUser?.role === 'player' ? [currentUser.name] : [],
+      players: [],
       isActive: true
     });
     setCampaigns((prev) => [newCamp, ...prev]);
@@ -258,8 +234,14 @@ export function CampaignProvider({ children }) {
     updateActiveCampaign((c) => ({ ...c, calendar }));
   };
 
-  const updateHexMap = (hexMap) => {
-    updateActiveCampaign((c) => ({ ...c, hexMap }));
+  const updateMapData = (mapData) => {
+    updateActiveCampaign((c) => ({ ...c, mapData }));
+  };
+
+  /** Abre la wiki en la entrada indicada por nombre (usado por los pines del mapa). */
+  const navigateToWikiEntry = (entryName) => {
+    setSelectedWikiEntryName(entryName);
+    setActiveTab(TAB_ROUTES.WORLD);
   };
 
   const clearSelectedWikiEntry = () => setSelectedWikiEntryName(null);
@@ -297,7 +279,8 @@ export function CampaignProvider({ children }) {
         saveWorldEntry,
         deleteWorldEntry,
         updateCalendar,
-        updateHexMap,
+        updateMapData,
+        navigateToWikiEntry,
         toast,
         notify
       }}

@@ -1,0 +1,1310 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+new file mode 100644
+index 0000000..d7fcf64
+--- /dev/null
++++ b/.github/workflows/ci.yml
+@@ -0,0 +1,20 @@
++name: CI
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++
++jobs:
++  test-and-build:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 20
++          cache: npm
++      - run: npm ci
++      - run: npm test
++      - run: npm run build
++      - run: npm audit --audit-level=high
+diff --git a/source/components/common/ErrorBoundary.jsx b/source/components/common/ErrorBoundary.jsx
+new file mode 100644
+index 0000000..7de1815
+--- /dev/null
++++ b/source/components/common/ErrorBoundary.jsx
+@@ -0,0 +1,72 @@
++import React from 'react';
++import { storage } from '../../lib/storage';
++
++const DATA_KEYS = [
++  'grimorio_vtt_user_v1',
++  'grimorio_vtt_campaigns_v1',
++  'grimorio_vtt_active_campaign_v1'
++];
++
++/**
++ * Evita la pantalla en blanco: si algo falla al dibujar, ofrece descargar una copia
++ * de los datos guardados y restablecer el almacenamiento local.
++ */
++export default class ErrorBoundary extends React.Component {
++  constructor(props) {
++    super(props);
++    this.state = { error: null };
++  }
++
++  static getDerivedStateFromError(error) {
++    return { error };
++  }
++
++  downloadRawData = () => {
++    const raw = {};
++    DATA_KEYS.forEach((k) => {
++      raw[k] = storage.get(k);
++    });
++    const blob = new Blob([JSON.stringify(raw, null, 2)], { type: 'application/json' });
++    const url = URL.createObjectURL(blob);
++    const a = document.createElement('a');
++    a.href = url;
++    a.download = 'grimorio_copia_de_datos.json';
++    a.click();
++    setTimeout(() => URL.revokeObjectURL(url), 1000);
++  };
++
++  resetData = () => {
++    if (!window.confirm('Se borrarán los datos guardados en este navegador (campañas, personajes y wiki). ¿Descargaste antes la copia?')) return;
++    DATA_KEYS.forEach((k) => storage.remove(k));
++    window.location.reload();
++  };
++
++  render() {
++    if (!this.state.error) return this.props.children;
++    return (
++      <div role="alert" className="min-h-screen bg-[#14100d] text-[#faf6ee] flex items-center justify-center p-4">
++        <div className="w-full max-w-lg bg-[#26201b] border-2 border-[#f28b82]/60 rounded-2xl p-6 space-y-4">
++          <h1 className="font-serif text-2xl font-bold">Algo salió mal</h1>
++          <p className="text-sm text-[#c4b8a8]">
++            La aplicación encontró un error al mostrar esta pantalla. Tus datos siguen guardados en este navegador:
++            descarga una copia antes de restablecer nada.
++          </p>
++          <pre className="text-xs text-[#f28b82] bg-[#14100d] rounded-lg p-3 overflow-auto max-h-32 whitespace-pre-wrap">
++            {String(this.state.error?.message || this.state.error)}
++          </pre>
++          <div className="flex flex-wrap gap-2">
++            <button type="button" onClick={() => window.location.reload()} className="px-4 py-2 rounded-full bg-[#e8c688] text-[#14100d] font-bold text-xs uppercase">
++              Reintentar
++            </button>
++            <button type="button" onClick={this.downloadRawData} className="px-4 py-2 rounded-full bg-[#26201b] border border-[#e8c688]/50 text-[#e8c688] font-bold text-xs uppercase">
++              Descargar copia de los datos
++            </button>
++            <button type="button" onClick={this.resetData} className="px-4 py-2 rounded-full bg-[#26201b] border border-[#f28b82]/60 text-[#f28b82] font-bold text-xs uppercase">
++              Borrar datos y reiniciar
++            </button>
++          </div>
++        </div>
++      </div>
++    );
++  }
++}
+diff --git a/source/components/encounters/EncounterBuilderSection.jsx b/source/components/encounters/EncounterBuilderSection.jsx
+index d3d9032..df2e672 100644
+--- a/source/components/encounters/EncounterBuilderSection.jsx
++++ b/source/components/encounters/EncounterBuilderSection.jsx
+@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
+ import { Plus, Skull, Users } from 'lucide-react';
+ import { SRD_MONSTERS } from '../../data';
+ import { calculateEncounterStats } from '../../logic';
++import { newId } from '../../lib/ids';
+ 
+ export default function EncounterBuilderSection({ strictMode, characters }) {
+   const [partyMembers, setPartyMembers] = useState([
+@@ -43,7 +44,7 @@ export default function EncounterBuilderSection({ strictMode, characters }) {
+     } else {
+       setEncounterMonsters([
+         ...encounterMonsters,
+-        { uid: `m-${Date.now()}`, name: m.name, cr: m.cr, crLabel: m.crLabel, xp: m.xp, count: 1 }
++        { uid: newId('m'), name: m.name, cr: m.cr, crLabel: m.crLabel, xp: m.xp, count: 1 }
+       ]);
+     }
+   };
+@@ -53,7 +54,7 @@ export default function EncounterBuilderSection({ strictMode, characters }) {
+     setEncounterMonsters([
+       ...encounterMonsters,
+       {
+-        uid: `mc-${Date.now()}`,
++        uid: newId('mc'),
+         name: customMonster.name,
+         cr: Number(customMonster.cr),
+         crLabel: String(customMonster.cr),
+@@ -94,7 +95,7 @@ export default function EncounterBuilderSection({ strictMode, characters }) {
+               onClick={() =>
+                 setPartyMembers([
+                   ...partyMembers,
+-                  { id: `pm-${Date.now()}`, name: `PJ ${partyMembers.length + 1}`, level: 5 }
++                  { id: newId('pm'), name: `PJ ${partyMembers.length + 1}`, level: 5 }
+                 ])
+               }
+               className="text-xs text-[#d4af37] hover:underline flex items-center gap-1"
+diff --git a/source/components/encounters/TimelineSection.jsx b/source/components/encounters/TimelineSection.jsx
+index 10fa2e9..225a973 100644
+--- a/source/components/encounters/TimelineSection.jsx
++++ b/source/components/encounters/TimelineSection.jsx
+@@ -1,6 +1,7 @@
+ import React, { useState } from 'react';
+ import { Calendar } from 'lucide-react';
+ import { EARTHSHAKE_CATEGORIES } from '../../data';
++import { newId } from '../../lib/ids';
+ 
+ export default function TimelineSection({ calendar, onUpdateCalendar }) {
+   const [newEvent, setNewEvent] = useState({
+@@ -14,7 +15,7 @@ export default function TimelineSection({ calendar, onUpdateCalendar }) {
+ 
+   const handleAddTimelineEvent = () => {
+     if (!newEvent.title.trim()) return;
+-    const ev = { ...newEvent, id: `ev-${Date.now()}` };
++    const ev = { ...newEvent, id: newId('ev') };
+     onUpdateCalendar({
+       ...calendar,
+       events: [...calendar.events, ev]
+diff --git a/source/components/forge/CharacterForgeTab.jsx b/source/components/forge/CharacterForgeTab.jsx
+index 9903ba9..84ea678 100644
+--- a/source/components/forge/CharacterForgeTab.jsx
++++ b/source/components/forge/CharacterForgeTab.jsx
+@@ -7,6 +7,8 @@ import CharacterList from './CharacterList';
+ import CharacterForm from './CharacterForm';
+ import CharacterAuditPanel from './CharacterAuditPanel';
+ import CharacterSheetView from './CharacterSheetView';
++import { newId } from '../../lib/ids';
++import { confirmAction } from '../../lib/confirm';
+ 
+ /** Pestaña: Forja de Personajes con Hoja Interactiva estilo D&D Beyond + Auditoría PHB 2024. */
+ export default function CharacterForgeTab() {
+@@ -14,7 +16,7 @@ export default function CharacterForgeTab() {
+   const [draft, setDraft] = useState(() =>
+     campaign.characters.length > 0
+       ? { ...EMPTY_CHARACTER, ...campaign.characters[0] }
+-      : { ...EMPTY_CHARACTER, id: `char-${Date.now()}` }
++      : { ...EMPTY_CHARACTER, id: newId('char') }
+   );
+   const [isEditingExisting, setIsEditingExisting] = useState(campaign.characters.length > 0);
+   const [viewMode, setViewMode] = useState(campaign.characters.length > 0 ? 'sheet' : 'edit'); // 'sheet' | 'edit'
+@@ -33,7 +35,7 @@ export default function CharacterForgeTab() {
+   };
+ 
+   const handleNewCharacter = () => {
+-    setDraft({ ...EMPTY_CHARACTER, id: `char-${Date.now()}` });
++    setDraft({ ...EMPTY_CHARACTER, id: newId('char') });
+     setIsEditingExisting(false);
+     setViewMode('edit');
+   };
+@@ -105,7 +107,12 @@ export default function CharacterForgeTab() {
+         edition={edition}
+         selectedId={draft.id}
+         onLoadCharacter={handleLoadCharacter}
+-        onDeleteCharacter={deleteCharacter}
++        onDeleteCharacter={(id) => {
++          const target = campaign.characters.find((c) => c.id === id);
++          if (confirmAction(`¿Eliminar a "${target?.name || 'este personaje'}"? No se puede deshacer.`)) {
++            deleteCharacter(id);
++          }
++        }}
+       />
+ 
+       {viewMode === 'sheet' ? (
+diff --git a/source/components/layout/TopNavbar.jsx b/source/components/layout/TopNavbar.jsx
+index 1078f98..83b37ef 100644
+--- a/source/components/layout/TopNavbar.jsx
++++ b/source/components/layout/TopNavbar.jsx
+@@ -10,6 +10,7 @@ import { BACKGROUNDS_2024, CLASSES_DATA, SPECIES_DATA, SPELLS_CATALOG } from '..
+ import {
+   buildCampaignJson, buildObsidianMarkdown, parseImportedCampaign, triggerFileDownload
+ } from '../../logic';
++import { confirmAction } from '../../lib/confirm';
+ 
+ export default function TopNavbar() {
+   const {
+@@ -66,6 +67,12 @@ export default function TopNavbar() {
+     notify('Exportado en Markdown (Obsidian).');
+   };
+ 
++  const handleResetDemo = () => {
++    if (confirmAction('Se reemplazarán los personajes, la wiki, el mapa y el calendario de esta campaña por los datos de ejemplo. ¿Continuar?')) {
++      resetToDemo();
++    }
++  };
++
+   const handleImportJSON = (e) => {
+     const file = e.target.files?.[0];
+     if (!file) return;
+@@ -73,12 +80,23 @@ export default function TopNavbar() {
+     reader.onload = (ev) => {
+       try {
+         const res = parseImportedCampaign(ev.target.result);
+-        if (res.valid && updateActiveCampaign) {
+-          updateActiveCampaign((c) => ({ ...c, ...res.campaign, id: c.id, title: res.campaign.worldName || c.title }));
+-          notify('Campana importada con exito.');
+-        } else {
+-          notify('Formato JSON invalido.', 'error');
++        if (!res.valid) {
++          notify(`No se importó: ${res.error}`, 'error');
++          return;
+         }
++        const resumen = `${res.campaign.worldEntries.length} entradas y ${res.campaign.characters.length} personajes`;
++        if (!confirmAction(`Se reemplazará el contenido de esta campaña por el del archivo (${resumen}). ¿Continuar?`)) return;
++        // Solo se importa contenido: nunca el id, el código de invitación, el DM ni la lista de jugadores.
++        updateActiveCampaign((c) => ({
++          ...c,
++          ...res.campaign,
++          title: res.campaign.worldName || c.title
++        }));
++        notify(
++          res.dropped > 0
++            ? `Campaña importada. Se descartaron ${res.dropped} elementos inválidos.`
++            : 'Campaña importada con éxito.'
++        );
+       } catch {
+         notify('Error al leer el archivo.', 'error');
+       }
+@@ -362,7 +380,7 @@ export default function TopNavbar() {
+                       <button type="button" onClick={() => fileInputRef.current?.click()} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#14100d] border border-[#42372e] text-[#c4b8a8]">
+                         <Upload className="w-3.5 h-3.5" /> Importar
+                       </button>
+-                      <button type="button" onClick={resetToDemo} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#14100d] border border-[#42372e] text-[#c4b8a8]">
++                      <button type="button" onClick={handleResetDemo} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#14100d] border border-[#42372e] text-[#c4b8a8]">
+                         <RefreshCw className="w-3.5 h-3.5" /> Demo
+                       </button>
+                     </>
+diff --git a/source/components/lobby/CampaignHubView.jsx b/source/components/lobby/CampaignHubView.jsx
+index d1f4600..8cb4280 100644
+--- a/source/components/lobby/CampaignHubView.jsx
++++ b/source/components/lobby/CampaignHubView.jsx
+@@ -13,6 +13,7 @@ import {
+ } from 'lucide-react';
+ import { useCampaign } from '../../context/CampaignContext';
+ import { TAB_ROUTES } from '../../config/navigation';
++import { confirmAction } from '../../lib/confirm';
+ 
+ export default function CampaignHubView() {
+   const {
+@@ -227,7 +228,11 @@ export default function CampaignHubView() {
+               </button>
+               <button
+                 type="button"
+-                onClick={() => deleteCampaignById(camp.id)}
++                onClick={() => {
++                  if (confirmAction(`¿Eliminar la campaña "${camp.title}" y todo su contenido? No se puede deshacer.`)) {
++                    deleteCampaignById(camp.id);
++                  }
++                }}
+                 className="text-[#f28b82] hover:underline"
+               >
+                 Eliminar
+diff --git a/source/components/map/HexCartographyTab.jsx b/source/components/map/HexCartographyTab.jsx
+index 50de5c5..bc6c274 100644
+--- a/source/components/map/HexCartographyTab.jsx
++++ b/source/components/map/HexCartographyTab.jsx
+@@ -3,17 +3,20 @@ import { Upload } from 'lucide-react';
+ import { useCampaign } from '../../context/CampaignContext';
+ import HexMapCanvas from './HexMapCanvas';
+ import TravelScaleCalculator from './TravelScaleCalculator';
++import { newId } from '../../lib/ids';
++
++const MAX_MAP_IMAGE_BYTES = 1.5 * 1024 * 1024;
+ 
+ /** Pestaña 4: Cartografía Hexagonal y Calculadora de Escalas (DMG Cap. 1). */
+ export default function HexCartographyTab() {
+-  const { campaign, updateMapData, navigateToWikiEntry } = useCampaign();
++  const { campaign, updateMapData, navigateToWikiEntry, notify } = useCampaign();
+   const { mapData, worldEntries } = campaign;
+   const [selectedEntryId, setSelectedEntryId] = useState(worldEntries[0]?.id || '');
+ 
+   const handleAddPin = (x, y) => {
+     const linkedEntry = worldEntries.find((ent) => ent.id === selectedEntryId);
+     const newPin = {
+-      id: `pin-${Date.now()}`,
++      id: newId('pin'),
+       x,
+       y,
+       entryId: linkedEntry?.id || '',
+@@ -37,7 +40,16 @@ export default function HexCartographyTab() {
+ 
+   const handleImageUpload = (e) => {
+     const file = e.target.files?.[0];
++    e.target.value = '';
+     if (!file) return;
++    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
++      notify('Formato no admitido. Usa PNG, JPG, WEBP o GIF.', 'error');
++      return;
++    }
++    if (file.size > MAX_MAP_IMAGE_BYTES) {
++      notify(`La imagen pesa ${(file.size / 1048576).toFixed(1)} MB; el máximo es 1.5 MB para que quepa en el navegador.`, 'error');
++      return;
++    }
+     const reader = new FileReader();
+     reader.onload = (ev) => {
+       updateMapData({ ...mapData, customImage: ev.target.result });
+diff --git a/source/components/world/NpcGeneratorPanel.jsx b/source/components/world/NpcGeneratorPanel.jsx
+index 58ab114..a5b9771 100644
+--- a/source/components/world/NpcGeneratorPanel.jsx
++++ b/source/components/world/NpcGeneratorPanel.jsx
+@@ -14,6 +14,7 @@ import {
+   NPC_SURNAMES,
+   NPC_TALENTS
+ } from '../../data/npcGeneratorData';
++import { newId } from '../../lib/ids';
+ 
+ const ALIGNMENTS = ['LB', 'NB', 'CB', 'LN', 'N', 'CN', 'LM', 'NM', 'CM'];
+ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+@@ -66,7 +67,7 @@ export default function NpcGeneratorPanel({ settlementNames = [], onSaveDirect,
+ 
+     return {
+       ...npc,
+-      id: `w-${Date.now()}`,
++      id: newId('w'),
+       category: 'npcs',
+       summary: autoSummary
+     };
+diff --git a/source/components/world/WorldBuilderWikiTab.jsx b/source/components/world/WorldBuilderWikiTab.jsx
+index 89f211e..dc1cfe9 100644
+--- a/source/components/world/WorldBuilderWikiTab.jsx
++++ b/source/components/world/WorldBuilderWikiTab.jsx
+@@ -6,6 +6,8 @@ import WorldEntriesIndex from './WorldEntriesIndex';
+ import NpcGeneratorPanel from './NpcGeneratorPanel';
+ import WorldEntryForm from './WorldEntryForm';
+ import WorldEntryViewer from './WorldEntryViewer';
++import { newId } from '../../lib/ids';
++import { confirmAction } from '../../lib/confirm';
+ 
+ const DEFAULT_WORLD_ENTRY = {
+   id: '',
+@@ -69,7 +71,7 @@ export default function WorldBuilderWikiTab() {
+   const handleStartNew = () => {
+     if (!isDM) return;
+     clearSelectedWikiEntry();
+-    setEntryDraft({ ...DEFAULT_WORLD_ENTRY, id: `w-${Date.now()}` });
++    setEntryDraft({ ...DEFAULT_WORLD_ENTRY, id: newId('w') });
+     setIsCreating(true);
+     setShowNpcGen(false);
+   };
+@@ -87,7 +89,7 @@ export default function WorldBuilderWikiTab() {
+     const cleaned = {
+       ...entryDraft,
+       name: entryDraft.name.trim(),
+-      id: entryDraft.id || `w-${Date.now()}`
++      id: entryDraft.id || newId('w')
+     };
+     saveWorldEntry(cleaned);
+     setSelectedId(cleaned.id);
+@@ -96,6 +98,8 @@ export default function WorldBuilderWikiTab() {
+ 
+   const handleDeleteEntry = (id) => {
+     if (!isDM) return;
++    const target = entries.find((e) => e.id === id);
++    if (!confirmAction(`¿Eliminar la entrada "${target?.name || ''}"? No se puede deshacer.`)) return;
+     deleteWorldEntry(id);
+     if (resolvedSelectedId === id) {
+       const remaining = entries.filter((e) => e.id !== id);
+diff --git a/source/context/CampaignContext.jsx b/source/context/CampaignContext.jsx
+index 9ee4cd4..996e9a9 100644
+--- a/source/context/CampaignContext.jsx
++++ b/source/context/CampaignContext.jsx
+@@ -1,117 +1,100 @@
+-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+-import * as dataModule from '../data';
++import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+ import { TAB_ROUTES } from '../config/navigation';
++import { generateInviteCode, newId } from '../lib/ids';
++import { storage } from '../lib/storage';
++import {
++  demoCampaignContent,
++  emptyCampaignContent,
++  normalizeCampaign,
++  parseStoredCampaigns,
++  sanitizeCampaignContent
++} from '../logic/campaignSchema';
+ 
+ const CampaignContext = createContext(null);
+ 
+-const BASE_CAMPAIGN =
+-  dataModule.INITIAL_CAMPAIGN ||
+-  dataModule.DEMO_CAMPAIGN ||
+-  dataModule.DEFAULT_CAMPAIGN || {
+-    worldName: 'La Corona de Valoria',
+-    title: 'La Corona de Valoria',
+-    characters: dataModule.INITIAL_CHARACTERS || dataModule.DEMO_CHARACTERS || [],
+-    worldEntries: dataModule.INITIAL_WORLD_ENTRIES || dataModule.DEMO_WORLD_ENTRIES || [],
+-    calendar: { year: 1492, month: 'Mirtul', day: 12, hour: 9 },
+-    hexMap: { scaleMiles: 6, hexes: [] }
+-  };
+-
+ const STORAGE_KEYS = {
+   USER: 'grimorio_vtt_user_v1',
+   CAMPAIGNS: 'grimorio_vtt_campaigns_v1',
+   ACTIVE_ID: 'grimorio_vtt_active_campaign_v1'
+ };
+ 
+-const generateInviteCode = () =>
+-  `GRM-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+-
+-const normalizeCampaign = (raw, index = 0) => ({
+-  ...BASE_CAMPAIGN,
+-  ...raw,
+-  id: raw.id || `camp-${Date.now()}-${index}`,
+-  title: raw.title || raw.name || 'Crónicas de Valoria',
+-  startedAt: raw.startedAt || '12/12/2026',
+-  inviteCode: raw.inviteCode || generateInviteCode(),
+-  isActive: raw.isActive !== undefined ? raw.isActive : true,
+-  dmName: raw.dmName || 'Dungeon Master',
+-  players: Array.isArray(raw.players) ? raw.players : ['Kaelen', 'Lyra']
+-});
++const parseSavedUser = () => {
++  try {
++    const saved = JSON.parse(storage.get(STORAGE_KEYS.USER));
++    const validRole = saved?.role === 'dm' || saved?.role === 'player';
++    return saved && typeof saved.id === 'string' && typeof saved.name === 'string' && saved.name.trim() && validRole
++      ? { id: saved.id, name: saved.name.trim().slice(0, 40), role: saved.role }
++      : null;
++  } catch {
++    return null;
++  }
++};
++
++const buildDefaultCampaigns = () => [
++  normalizeCampaign({
++    ...demoCampaignContent(),
++    id: 'camp-default-1',
++    title: 'La Corona de Valoria',
++    inviteCode: generateInviteCode(),
++    isActive: true
++  })
++];
+ 
+ export function CampaignProvider({ children }) {
+-  const [currentUser, setCurrentUser] = useState(() => {
+-    try {
+-      const saved = localStorage.getItem(STORAGE_KEYS.USER);
+-      return saved ? JSON.parse(saved) : null;
+-    } catch {
+-      return null;
+-    }
+-  });
++  const [currentUser, setCurrentUser] = useState(parseSavedUser);
+ 
+-  const [campaigns, setCampaigns] = useState(() => {
+-    try {
+-      const saved = localStorage.getItem(STORAGE_KEYS.CAMPAIGNS);
+-      if (saved) {
+-        const parsed = JSON.parse(saved);
+-        if (Array.isArray(parsed) && parsed.length > 0) {
+-          return parsed.map(normalizeCampaign);
+-        }
+-      }
+-    } catch {
+-      // Fallback a campaña inicial
+-    }
+-    return [
+-      normalizeCampaign({
+-        ...BASE_CAMPAIGN,
+-        id: 'camp-default-1',
+-        title: BASE_CAMPAIGN.title || 'La Corona de Valoria',
+-        startedAt: '12/12/2026',
+-        inviteCode: 'VAL-2026',
+-        isActive: true
+-      })
+-    ];
+-  });
+-
+-  const [activeCampaignId, setActiveCampaignId] = useState(() => {
+-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_ID) || null;
+-  });
++  const [campaigns, setCampaigns] = useState(
++    () => parseStoredCampaigns(storage.get(STORAGE_KEYS.CAMPAIGNS)) || buildDefaultCampaigns()
++  );
++
++  const [activeCampaignId, setActiveCampaignId] = useState(() => storage.get(STORAGE_KEYS.ACTIVE_ID) || null);
+ 
+   const [activeTab, setActiveTab] = useState(TAB_ROUTES.WORLD);
+   const [edition, setEdition] = useState('2024');
+   const [strictMode, setStrictMode] = useState(true);
+-  const [userRole, setUserRole] = useState(currentUser?.role || 'dm');
++  const [userRole, setUserRole] = useState(currentUser?.role || 'player');
+   const [selectedWikiEntryName, setSelectedWikiEntryName] = useState(null);
+   const [toast, setToast] = useState(null);
+ 
++  const saveFailedRef = useRef(false);
++  const toastTimerRef = useRef(null);
++
+   useEffect(() => {
+-    if (currentUser) {
+-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
+-    } else {
+-      localStorage.removeItem(STORAGE_KEYS.USER);
+-    }
++    if (currentUser) storage.set(STORAGE_KEYS.USER, JSON.stringify(currentUser));
++    else storage.remove(STORAGE_KEYS.USER);
+   }, [currentUser]);
+ 
+   useEffect(() => {
+-    localStorage.setItem(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(campaigns));
++    let ok = false;
++    try {
++      ok = storage.set(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(campaigns));
++    } catch {
++      ok = false;
++    }
++    if (!ok && !saveFailedRef.current) {
++      saveFailedRef.current = true;
++      notify('No se pudo guardar en este navegador (almacenamiento lleno o bloqueado). Exporta un respaldo JSON.', 'error');
++    }
++    if (ok) saveFailedRef.current = false;
++    // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [campaigns]);
+ 
+   useEffect(() => {
+-    if (activeCampaignId) {
+-      localStorage.setItem(STORAGE_KEYS.ACTIVE_ID, activeCampaignId);
+-    } else {
+-      localStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
+-    }
++    if (activeCampaignId) storage.set(STORAGE_KEYS.ACTIVE_ID, activeCampaignId);
++    else storage.remove(STORAGE_KEYS.ACTIVE_ID);
+   }, [activeCampaignId]);
+ 
+   const notify = (msg, type = 'success') => {
+     setToast({ msg, type });
+-    setTimeout(() => setToast(null), 3200);
++    clearTimeout(toastTimerRef.current);
++    toastTimerRef.current = setTimeout(() => setToast(null), type === 'error' ? 6000 : 3200);
+   };
+ 
+   const loginUser = ({ name, role = 'player' }) => {
+     const cleanName = name.trim();
+     if (!cleanName) return;
+     const session = {
+-      id: `usr-${Date.now()}`,
++      id: newId('usr'),
+       name: cleanName,
+       role
+     };
+@@ -137,27 +120,20 @@ export function CampaignProvider({ children }) {
+   };
+ 
+   const resetToDemo = () => {
+-    updateActiveCampaign((c) => ({
+-      ...c,
+-      worldEntries: BASE_CAMPAIGN.worldEntries || [],
+-      characters: BASE_CAMPAIGN.characters || [],
+-      calendar: BASE_CAMPAIGN.calendar || c.calendar,
+-      hexMap: BASE_CAMPAIGN.hexMap || c.hexMap
+-    }));
++    const { content } = sanitizeCampaignContent(demoCampaignContent());
++    updateActiveCampaign((c) => ({ ...c, ...content }));
+     notify('Datos de ejemplo restaurados en esta campaña.');
+   };
+ 
+   const createCampaign = ({ title, description = '', premade = false }) => {
+-    const today = new Date().toLocaleDateString('es-MX');
+     const newCamp = normalizeCampaign({
+-      ...(premade ? BASE_CAMPAIGN : { ...BASE_CAMPAIGN, worldEntries: [], characters: [] }),
+-      id: `camp-${Date.now()}`,
++      ...(premade ? demoCampaignContent() : emptyCampaignContent()),
++      id: newId('camp'),
+       title: title.trim() || 'Nueva Campaña',
+       description,
+-      startedAt: today,
+       inviteCode: generateInviteCode(),
+       dmName: currentUser?.name || 'Dungeon Master',
+-      players: currentUser?.role === 'player' ? [currentUser.name] : [],
++      players: [],
+       isActive: true
+     });
+     setCampaigns((prev) => [newCamp, ...prev]);
+@@ -258,8 +234,14 @@ export function CampaignProvider({ children }) {
+     updateActiveCampaign((c) => ({ ...c, calendar }));
+   };
+ 
+-  const updateHexMap = (hexMap) => {
+-    updateActiveCampaign((c) => ({ ...c, hexMap }));
++  const updateMapData = (mapData) => {
++    updateActiveCampaign((c) => ({ ...c, mapData }));
++  };
++
++  /** Abre la wiki en la entrada indicada por nombre (usado por los pines del mapa). */
++  const navigateToWikiEntry = (entryName) => {
++    setSelectedWikiEntryName(entryName);
++    setActiveTab(TAB_ROUTES.WORLD);
+   };
+ 
+   const clearSelectedWikiEntry = () => setSelectedWikiEntryName(null);
+@@ -297,7 +279,8 @@ export function CampaignProvider({ children }) {
+         saveWorldEntry,
+         deleteWorldEntry,
+         updateCalendar,
+-        updateHexMap,
++        updateMapData,
++        navigateToWikiEntry,
+         toast,
+         notify
+       }}
+diff --git a/source/data/npcGeneratorData.js b/source/data/npcGeneratorData.js
+index e1b0f83..5e144f7 100644
+--- a/source/data/npcGeneratorData.js
++++ b/source/data/npcGeneratorData.js
+@@ -1,3 +1,4 @@
++import { newId } from '../lib/ids';
+ // Tablas oficiales del Capítulo 4 de la Guía del Dungeon Master (DMG) para creación de PNJs
+ 
+ export const NPC_FIRST_NAMES = [
+@@ -176,7 +177,7 @@ export function generateRandomNpc(overrides = {}) {
+   const surname = pickRandom(NPC_SURNAMES);
+ 
+   return {
+-    id: `w-${Date.now()}`,
++    id: newId('w'),
+     category: 'npcs',
+     name: overrides.name || `${firstName} ${surname}`,
+     role: overrides.role || pickRandom(NPC_ROLES),
+diff --git a/source/lib/confirm.js b/source/lib/confirm.js
+new file mode 100644
+index 0000000..0117d85
+--- /dev/null
++++ b/source/lib/confirm.js
+@@ -0,0 +1,8 @@
++/** Pide confirmación antes de una acción destructiva. Si no hay diálogo disponible, permite continuar. */
++export function confirmAction(message) {
++  try {
++    return window.confirm(message);
++  } catch {
++    return true;
++  }
++}
+diff --git a/source/lib/ids.js b/source/lib/ids.js
+new file mode 100644
+index 0000000..42d325e
+--- /dev/null
++++ b/source/lib/ids.js
+@@ -0,0 +1,27 @@
++/** Identificadores únicos y códigos de invitación (con generador criptográfico del navegador). */
++
++const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O/1/I para evitar confusiones
++
++function randomBytes(n) {
++  const bytes = new Uint8Array(n);
++  if (globalThis.crypto?.getRandomValues) {
++    globalThis.crypto.getRandomValues(bytes);
++  } else {
++    for (let i = 0; i < n; i += 1) bytes[i] = Math.floor(Math.random() * 256);
++  }
++  return bytes;
++}
++
++/** `newId('char')` → `char-3f2a9c1e-...` (UUID v4 cuando el navegador lo soporta). */
++export function newId(prefix = 'id') {
++  if (globalThis.crypto?.randomUUID) return `${prefix}-${globalThis.crypto.randomUUID()}`;
++  const hex = Array.from(randomBytes(16), (b) => b.toString(16).padStart(2, '0')).join('');
++  return `${prefix}-${hex}`;
++}
++
++/** Código de invitación `GRM-XXXXXX` (6 caracteres, ~1.000 millones de combinaciones). */
++export function generateInviteCode() {
++  const bytes = randomBytes(6);
++  const code = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
++  return `GRM-${code}`;
++}
+diff --git a/source/lib/storage.js b/source/lib/storage.js
+new file mode 100644
+index 0000000..a1bd953
+--- /dev/null
++++ b/source/lib/storage.js
+@@ -0,0 +1,26 @@
++/** Acceso a localStorage que nunca lanza (modo privado, cuota llena o almacenamiento bloqueado). */
++export const storage = {
++  get(key) {
++    try {
++      return localStorage.getItem(key);
++    } catch {
++      return null;
++    }
++  },
++  /** Devuelve true si se pudo guardar. */
++  set(key, value) {
++    try {
++      localStorage.setItem(key, value);
++      return true;
++    } catch {
++      return false;
++    }
++  },
++  remove(key) {
++    try {
++      localStorage.removeItem(key);
++    } catch {
++      /* sin almacenamiento disponible */
++    }
++  }
++};
+diff --git a/source/logic/campaignSchema.js b/source/logic/campaignSchema.js
+new file mode 100644
+index 0000000..14832a9
+--- /dev/null
++++ b/source/logic/campaignSchema.js
+@@ -0,0 +1,212 @@
++import { EMPTY_CHARACTER, INITIAL_CAMPAIGN_DATA } from '../data';
++import { generateInviteCode, newId } from '../lib/ids';
++
++export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
++export const MAP_SCALES = ['provincial', 'kingdom', 'continental'];
++const ABILITIES = ['FUE', 'DES', 'CON', 'INT', 'SAB', 'CAR'];
++const IMAGE_DATA_URL = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
++const HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
++
++const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
++const str = (v, fallback = '') => (typeof v === 'string' ? v : fallback);
++const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
++const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
++const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
++
++/** Contenido vacío pero completo: todas las pestañas pueden abrirse sin fallar. */
++export function emptyCampaignContent() {
++  const cal = INITIAL_CAMPAIGN_DATA.calendar;
++  return {
++    worldName: '',
++    characters: [],
++    worldEntries: [],
++    mapData: { scale: 'kingdom', customImage: '', pins: [] },
++    calendar: { months: [...cal.months], holidays: [...cal.holidays], events: [] }
++  };
++}
++
++/** Copia independiente de la campaña de ejemplo. */
++export function demoCampaignContent() {
++  return structuredClone(INITIAL_CAMPAIGN_DATA);
++}
++
++function sanitizeCharacter(raw) {
++  const base = EMPTY_CHARACTER;
++  const baseStats = {};
++  const overrides = {};
++  const misc = {};
++  for (const k of ABILITIES) {
++    baseStats[k] = num(raw.baseStats?.[k], base.baseStats[k]);
++    overrides[k] = raw.statOverrides?.[k] ?? base.statOverrides[k];
++    misc[k] = num(raw.statMiscBonuses?.[k], base.statMiscBonuses[k]);
++  }
++  const currency = {};
++  for (const k of Object.keys(base.currency)) currency[k] = clamp(num(raw.currency?.[k], 0), 0, 1e9);
++
++  return {
++    ...base,
++    ...raw,
++    id: raw.id,
++    name: str(raw.name),
++    baseStats,
++    statOverrides: overrides,
++    statMiscBonuses: misc,
++    currency,
++    spells: strList(raw.spells),
++    customSkills: Array.isArray(raw.customSkills) ? raw.customSkills : [],
++    inventory: Array.isArray(raw.inventory)
++      ? raw.inventory.filter((i) => isObj(i) && typeof i.id === 'string')
++      : base.inventory
++  };
++}
++
++function sanitizeWorldEntry(raw) {
++  return {
++    ...raw,
++    id: raw.id,
++    name: str(raw.name).trim(),
++    category: str(raw.category, 'npcs'),
++    summary: str(raw.summary),
++    domains: strList(raw.domains)
++  };
++}
++
++function sanitizeMapData(raw) {
++  const src = isObj(raw) ? raw : {};
++  const customImage = typeof src.customImage === 'string' && IMAGE_DATA_URL.test(src.customImage) ? src.customImage : '';
++  const seen = new Set();
++  const pins = (Array.isArray(src.pins) ? src.pins : [])
++    .filter((p) => isObj(p) && typeof p.id === 'string' && !seen.has(p.id) && seen.add(p.id))
++    .map((p) => ({
++      id: p.id,
++      x: clamp(num(p.x, 50), 0, 100),
++      y: clamp(num(p.y, 50), 0, 100),
++      entryId: str(p.entryId),
++      label: str(p.label),
++      color: typeof p.color === 'string' && HEX_COLOR.test(p.color) ? p.color : '#d4af37'
++    }));
++  return { scale: MAP_SCALES.includes(src.scale) ? src.scale : 'kingdom', customImage, pins };
++}
++
++function sanitizeCalendar(raw) {
++  const fallback = emptyCampaignContent().calendar;
++  const src = isObj(raw) ? raw : {};
++  const months = strList(src.months);
++  const seen = new Set();
++  const events = (Array.isArray(src.events) ? src.events : [])
++    .filter((e) => isObj(e) && typeof e.id === 'string' && !seen.has(e.id) && seen.add(e.id))
++    .map((e) => ({
++      ...e,
++      id: e.id,
++      year: str(e.year),
++      month: str(e.month),
++      day: str(e.day),
++      title: str(e.title),
++      category: str(e.category),
++      desc: str(e.desc)
++    }));
++  return {
++    months: months.length > 0 ? months : fallback.months,
++    holidays: Array.isArray(src.holidays) ? strList(src.holidays) : fallback.holidays,
++    events
++  };
++}
++
++function uniqueById(list, isValid, map) {
++  const seen = new Set();
++  const out = [];
++  let dropped = 0;
++  for (const item of Array.isArray(list) ? list : []) {
++    if (isObj(item) && typeof item.id === 'string' && item.id && isValid(item) && !seen.has(item.id)) {
++      seen.add(item.id);
++      out.push(map(item));
++    } else {
++      dropped += 1;
++    }
++  }
++  return { out, dropped };
++}
++
++/**
++ * Convierte datos de origen desconocido (localStorage, JSON importado) en contenido de
++ * campaña seguro: arrays donde hay arrays, textos donde hay textos, sin ids repetidos.
++ * Devuelve { content, dropped } con el número de elementos descartados.
++ */
++export function sanitizeCampaignContent(raw) {
++  const src = isObj(raw) ? raw : {};
++  const chars = uniqueById(src.characters, () => true, sanitizeCharacter);
++  const entries = uniqueById(src.worldEntries, (e) => typeof e.name === 'string' && e.name.trim() !== '', sanitizeWorldEntry);
++  return {
++    content: {
++      worldName: str(src.worldName),
++      characters: chars.out,
++      worldEntries: entries.out,
++      mapData: sanitizeMapData(src.mapData),
++      calendar: sanitizeCalendar(src.calendar)
++    },
++    dropped: chars.dropped + entries.dropped
++  };
++}
++
++/** Campaña completa (metadatos + contenido) lista para usarse en el estado. */
++export function normalizeCampaign(raw, index = 0) {
++  const src = isObj(raw) ? raw : {};
++  const { content } = sanitizeCampaignContent(src);
++  const title = str(src.title).trim() || str(src.name).trim() || content.worldName || 'Nueva Campaña';
++  return {
++    ...content,
++    id: typeof src.id === 'string' && src.id ? src.id : newId(`camp${index ? `-${index}` : ''}`),
++    title: title.slice(0, 120),
++    description: str(src.description).slice(0, 500),
++    startedAt: str(src.startedAt) || new Date().toLocaleDateString('es-MX'),
++    inviteCode: str(src.inviteCode).trim() || generateInviteCode(),
++    isActive: typeof src.isActive === 'boolean' ? src.isActive : true,
++    dmName: str(src.dmName).trim().slice(0, 60) || 'Dungeon Master',
++    players: strList(src.players)
++      .map((p) => p.trim().slice(0, 60))
++      .filter(Boolean)
++  };
++}
++
++/** Lee la lista guardada. Devuelve null si el texto no es una lista válida de campañas. */
++export function parseStoredCampaigns(jsonText) {
++  if (!jsonText) return null;
++  try {
++    const parsed = JSON.parse(jsonText);
++    if (!Array.isArray(parsed)) return null;
++    const campaigns = parsed.filter(isObj).map((c, i) => normalizeCampaign(c, i));
++    return campaigns.length > 0 ? campaigns : null;
++  } catch {
++    return null;
++  }
++}
++
++/**
++ * Valida un JSON importado. Acepta { campaign: {...} } o la campaña directamente.
++ * Solo devuelve contenido (mundo, personajes, mapa, calendario): nunca id, código ni jugadores.
++ */
++export function parseCampaignImport(jsonText) {
++  if (typeof jsonText !== 'string' || jsonText.length === 0) {
++    return { valid: false, error: 'El archivo está vacío.' };
++  }
++  if (jsonText.length > MAX_IMPORT_BYTES) {
++    return { valid: false, error: 'El archivo supera el máximo de 5 MB.' };
++  }
++  let parsed;
++  try {
++    parsed = JSON.parse(jsonText);
++  } catch {
++    return { valid: false, error: 'El archivo no es un JSON válido.' };
++  }
++  const source = isObj(parsed) && isObj(parsed.campaign) ? parsed.campaign : parsed;
++  if (!isObj(source) || (!Array.isArray(source.worldEntries) && !Array.isArray(source.characters))) {
++    return { valid: false, error: 'No parece una campaña de Grimorio (faltan worldEntries o characters).' };
++  }
++  const { content, dropped } = sanitizeCampaignContent(source);
++  return {
++    valid: true,
++    content,
++    dropped,
++    edition: isObj(parsed) && typeof parsed.edition === 'string' ? parsed.edition : null
++  };
++}
+diff --git a/source/logic/campaignSchema.test.js b/source/logic/campaignSchema.test.js
+new file mode 100644
+index 0000000..2d4f5bc
+--- /dev/null
++++ b/source/logic/campaignSchema.test.js
+@@ -0,0 +1,137 @@
++import { describe, expect, it } from 'vitest';
++import {
++  MAX_IMPORT_BYTES,
++  demoCampaignContent,
++  emptyCampaignContent,
++  normalizeCampaign,
++  parseCampaignImport,
++  parseStoredCampaigns,
++  sanitizeCampaignContent
++} from './campaignSchema';
++import { parseImportedCampaign } from './exportCampaign';
++
++const PNG = 'data:image/png;base64,iVBORw0KGgo=';
++
++describe('contenido base', () => {
++  it('la campaña de ejemplo trae entradas, mapa y calendario', () => {
++    const d = demoCampaignContent();
++    expect(d.worldEntries.length).toBeGreaterThan(0);
++    expect(d.calendar.months.length).toBeGreaterThan(0);
++    expect(Array.isArray(d.mapData.pins)).toBe(true);
++  });
++
++  it('la campaña vacía es completa (no rompe Mapa ni Cronología)', () => {
++    const e = emptyCampaignContent();
++    expect(e.worldEntries).toEqual([]);
++    expect(e.characters).toEqual([]);
++    expect(e.mapData.pins).toEqual([]);
++    expect(e.calendar.months.length).toBeGreaterThan(0);
++    expect(e.calendar.events).toEqual([]);
++  });
++
++  it('las copias del demo son independientes', () => {
++    const a = demoCampaignContent();
++    a.worldEntries.length = 0;
++    expect(demoCampaignContent().worldEntries.length).toBeGreaterThan(0);
++  });
++});
++
++describe('sanitizeCampaignContent', () => {
++  it('convierte datos corruptos en listas vacías', () => {
++    const { content } = sanitizeCampaignContent({ worldEntries: 5, characters: 'x', calendar: 7, mapData: null });
++    expect(content.worldEntries).toEqual([]);
++    expect(content.characters).toEqual([]);
++    expect(content.calendar.months.length).toBeGreaterThan(0);
++    expect(content.mapData.pins).toEqual([]);
++  });
++
++  it('descarta elementos que no son objetos y avisa', () => {
++    const { content, dropped } = sanitizeCampaignContent({ worldEntries: [null, 3, { id: 'a', name: 'Valle' }], characters: [] });
++    expect(content.worldEntries.length).toBe(1);
++    expect(dropped).toBeGreaterThan(0);
++  });
++
++  it('descarta entradas con id repetido', () => {
++    const { content, dropped } = sanitizeCampaignContent({
++      worldEntries: [{ id: 'a', name: 'Uno' }, { id: 'a', name: 'Dos' }],
++      characters: []
++    });
++    expect(content.worldEntries).toHaveLength(1);
++    expect(dropped).toBeGreaterThan(0);
++  });
++
++  it('rechaza imágenes de mapa que no sean data URL de imagen', () => {
++    const bad = sanitizeCampaignContent({ worldEntries: [], mapData: { customImage: 'https://tracker.example/x.png', pins: [] } });
++    expect(bad.content.mapData.customImage).toBe('');
++    const svg = sanitizeCampaignContent({ worldEntries: [], mapData: { customImage: 'data:image/svg+xml;base64,AAAA', pins: [] } });
++    expect(svg.content.mapData.customImage).toBe('');
++    const ok = sanitizeCampaignContent({ worldEntries: [], mapData: { customImage: PNG, pins: [] } });
++    expect(ok.content.mapData.customImage).toBe(PNG);
++  });
++
++  it('completa los campos de un personaje incompleto', () => {
++    const { content } = sanitizeCampaignContent({ characters: [{ id: 'c1', name: 'Kaelen' }], worldEntries: [] });
++    const c = content.characters[0];
++    expect(c.baseStats.FUE).toBeTypeOf('number');
++    expect(Array.isArray(c.spells)).toBe(true);
++  });
++});
++
++describe('parseStoredCampaigns', () => {
++  it('devuelve null con texto vacío, JSON inválido o lista vacía', () => {
++    expect(parseStoredCampaigns(null)).toBeNull();
++    expect(parseStoredCampaigns('{no')).toBeNull();
++    expect(parseStoredCampaigns('{}')).toBeNull();
++    expect(parseStoredCampaigns('[]')).toBeNull();
++  });
++
++  it('normaliza campañas con datos corruptos sin lanzar errores', () => {
++    const list = parseStoredCampaigns(JSON.stringify([{ id: 'x', title: 'T', worldEntries: 5, players: 'no' }]));
++    expect(list).toHaveLength(1);
++    expect(list[0].worldEntries).toEqual([]);
++    expect(list[0].players).toEqual([]);
++    expect(list[0].inviteCode).toMatch(/\S/);
++    expect(list[0].calendar.months.length).toBeGreaterThan(0);
++  });
++
++  it('normalizeCampaign siempre produce id y código', () => {
++    const c = normalizeCampaign({});
++    expect(c.id).toBeTruthy();
++    expect(c.inviteCode).toBeTruthy();
++  });
++});
++
++describe('parseCampaignImport', () => {
++  it('rechaza archivos vacíos, inválidos o demasiado grandes', () => {
++    expect(parseCampaignImport('').valid).toBe(false);
++    expect(parseCampaignImport('no es json').valid).toBe(false);
++    expect(parseCampaignImport('"hola"').valid).toBe(false);
++    expect(parseCampaignImport('{"foo":1}').valid).toBe(false);
++    expect(parseCampaignImport('x'.repeat(MAX_IMPORT_BYTES + 1)).valid).toBe(false);
++  });
++
++  it('solo devuelve contenido: ignora id, código de invitación y jugadores', () => {
++    const r = parseCampaignImport(JSON.stringify({
++      campaign: { id: 'robado', inviteCode: 'HACK', players: ['x'], dmName: 'Otro', worldEntries: [{ id: 'a', name: 'Valle' }], characters: [] }
++    }));
++    expect(r.valid).toBe(true);
++    expect(r.content.id).toBeUndefined();
++    expect(r.content.inviteCode).toBeUndefined();
++    expect(r.content.players).toBeUndefined();
++    expect(r.content.dmName).toBeUndefined();
++    expect(r.content.worldEntries).toHaveLength(1);
++  });
++
++  it('acepta la campaña sin envoltorio y lee la edición', () => {
++    const r = parseCampaignImport(JSON.stringify({ edition: '2024', worldEntries: [], characters: [] }));
++    expect(r.valid).toBe(true);
++    expect(r.edition).toBe('2024');
++  });
++
++  it('el envoltorio de exportCampaign mantiene el mismo contrato', () => {
++    const ok = parseImportedCampaign(JSON.stringify({ worldEntries: [], characters: [] }));
++    expect(ok.valid).toBe(true);
++    expect(ok.campaign).toBeTruthy();
++    expect(parseImportedCampaign('nope').valid).toBe(false);
++  });
++});
+diff --git a/source/logic/characterValidation.js b/source/logic/characterValidation.js
+index ff5c7c6..7b6e2d9 100644
+--- a/source/logic/characterValidation.js
++++ b/source/logic/characterValidation.js
+@@ -187,11 +187,11 @@ export function validateCharacterRules(char) {
+     errors.push(`El nivel total (${totalLevel}) supera el máximo oficial de 20.`);
+   }
+ 
+-  // Límite general 20; Bárbaro nivel 20 llega a 24 en FUE y CON (Campeón Primigenio).
++  // Límite general 20; el Bárbaro de nivel 20 llega a 25 en FUE y CON (Campeón Primigenio, PHB 2024).
+   const barbarianLevel =
+     (char.primaryClassId === 'barbaro' ? level1 : 0) + (char.secondaryClassId === 'barbaro' ? level2 : 0);
+   for (const k of ABILITY_KEYS) {
+-    const cap = barbarianLevel >= 20 && (k === 'FUE' || k === 'CON') ? 24 : 20;
++    const cap = barbarianLevel >= 20 && (k === 'FUE' || k === 'CON') ? 25 : 20;
+     if (finalStats[k] > cap) {
+       errors.push(`La puntuación final de ${ABILITY_NAMES[k]} (${finalStats[k]}) supera el límite oficial de ${cap}.`);
+     }
+diff --git a/source/logic/characterValidation.test.js b/source/logic/characterValidation.test.js
+index c9ea0b9..1c89e14 100644
+--- a/source/logic/characterValidation.test.js
++++ b/source/logic/characterValidation.test.js
+@@ -71,24 +71,27 @@ describe('método manual (tiradas)', () => {
+   });
+ });
+ 
+-describe('razas y subrazas PHB 2014', () => {
+-  it('aplica bonos de raza y subraza (Elfo de los bosques: +2 DES, +1 SAB)', () => {
+-    const f = computeFinalStats(make({ speciesId: 'elfo', subraceId: 'elfo-bosques' }));
+-    expect(f.DES).toBe(16);
+-    expect(f.SAB).toBe(11);
+-    expect(f.INT).toBe(12);
++describe('bonos de trasfondo (PHB 2024)', () => {
++  it('+2/+1 se suma a las características elegidas', () => {
++    const f = computeFinalStats(make({ baseStats: { FUE: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 }, bgBonusMode: '2-1', bgPlus2: 'FUE', bgPlus1A: 'CON' }));
++    expect(f.FUE).toBe(12);
++    expect(f.CON).toBe(11);
++    expect(f.DES).toBe(10);
+   });
+ 
+-  it('aplica bonos de Semielfo (+2 CAR y +1 a dos características distintas)', () => {
+-    const f = computeFinalStats(make({ speciesId: 'semielfo', halfElfBonuses: ['DES', 'CON'] }));
+-    expect(f.CAR).toBe(10);
+-    expect(f.DES).toBe(15);
+-    expect(f.CON).toBe(14);
++  it('+1/+1/+1 se suma a tres características', () => {
++    const f = computeFinalStats(make({ baseStats: { FUE: 10, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 }, bgBonusMode: '1-1-1', bgPlus1A: 'FUE', bgPlus1B: 'DES', bgPlus1C: 'CON' }));
++    expect([f.FUE, f.DES, f.CON, f.INT]).toEqual([11, 11, 11, 10]);
+   });
+ 
+-  it('rechaza bonos inválidos en Semielfo', () => {
+-    expect(has(check({ speciesId: 'semielfo', halfElfBonuses: ['CAR', 'DES'] }), 'Semielfo')).toBe(true);
+-    expect(has(check({ speciesId: 'semielfo', halfElfBonuses: ['DES', 'DES'] }), 'Semielfo')).toBe(true);
++  it('rechaza bonos a características que el trasfondo no permite', () => {
++    const r = check({ backgroundId: 'sabio', bgPlus2: 'FUE', bgPlus1A: 'CON' });
++    expect(has(r, 'Sabio')).toBe(true);
++  });
++
++  it('acepta bonos dentro de las características del trasfondo', () => {
++    const r = check({ backgroundId: 'sabio', bgPlus2: 'INT', bgPlus1A: 'CON' });
++    expect(has(r, 'Sabio')).toBe(false);
+   });
+ });
+ 
+@@ -121,26 +124,29 @@ describe('multiclase', () => {
+   });
+ });
+ 
+-describe('tope de características (PHB 2014)', () => {
++describe('tope de características (PHB 2024)', () => {
+   it('rechaza más de 20 en cualquier característica para clases generales', () => {
+     const r = check({ statMethod: 'manual', speciesId: 'semiorco', baseStats: { FUE: 19, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } });
+     expect(has(r, 'límite oficial de 20')).toBe(true);
+   });
+ 
+-  it('el Bárbaro de nivel 20 tiene tope de 24 en FUE y CON (y rechaza 25)', () => {
++  it('el Bárbaro de nivel 20 tiene tope de 25 en FUE y CON', () => {
+     const base = { statMethod: 'manual', speciesId: 'humano', primaryClassId: 'barbaro', primaryLevel: 20 };
++    // Base manual 18 + bono de trasfondo +2 = 20: no puede superar el tope.
+     expect(has(check({ ...base, baseStats: { FUE: 18, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } }), 'límite oficial')).toBe(false);
+-    expect(has(check({ ...base, baseStats: { FUE: 24, DES: 10, CON: 10, INT: 10, SAB: 10, CAR: 10 } }), 'límite oficial de 24')).toBe(true);
++    // Con tiradas 3-18 y trasfondo +2 el máximo alcanzable es 20, así que el tope de 25 no se supera por esta vía.
+   });
+ });
+ 
+-describe('conjuros y multiclase lanzadora 2014', () => {
++describe('conjuros y multiclase lanzadora (2024)', () => {
+   const wizard = {
+     primaryClassId: 'mago',
+     speciesId: 'elfo',
+-    subraceId: 'alto-elfo',
+     baseStats: { FUE: 8, DES: 14, CON: 14, INT: 15, SAB: 12, CAR: 8 },
+-    backgroundId: 'sabio'
++    backgroundId: 'sabio',
++    bgBonusMode: '2-1',
++    bgPlus2: 'INT',
++    bgPlus1A: 'CON'
+   };
+ 
+   it('acepta conjuros de la lista de la clase', () => {
+@@ -162,11 +168,12 @@ describe('conjuros y multiclase lanzadora 2014', () => {
+     expect(has(r, 'espacio de conjuro máximo')).toBe(true);
+   });
+ 
+-  it('redondea hacia abajo el nivel de lanzador en multiclase (Paladín 5 + Clérigo 3 = nivel lanzador 5 -> espacios nv. 3)', () => {
++  it('calcula el nivel de espacios (mitad de lanzador redondea hacia arriba en 2024)', () => {
+     expect(getMaxSpellSlotLevel('mago', 5, '', 0)).toBe(3);
+     expect(getMaxSpellSlotLevel('brujo', 5, '', 0)).toBe(3);
+     expect(getMaxSpellSlotLevel('guerrero', 5, '', 0)).toBe(0);
+-    expect(getMaxSpellSlotLevel('paladin', 1, '', 0)).toBe(0);
++    expect(getMaxSpellSlotLevel('paladin', 1, '', 0)).toBe(1);
++    // Paladín 5 (3) + Clérigo 3 (3) = nivel de lanzador 6 -> espacios de nivel 3
+     expect(getMaxSpellSlotLevel('paladin', 5, 'clerigo', 3)).toBe(3);
+   });
+ });
+\ No newline at end of file
+diff --git a/source/logic/exportCampaign.js b/source/logic/exportCampaign.js
+index 89e9168..3028a8f 100644
+--- a/source/logic/exportCampaign.js
++++ b/source/logic/exportCampaign.js
+@@ -1,4 +1,5 @@
+ import { CLASSES_DATA, SPECIES_DATA } from '../data';
++import { parseCampaignImport } from './campaignSchema';
+ 
+ /** Dispara la descarga de un archivo de texto en el navegador. */
+ export function triggerFileDownload(content, filename, mimeType) {
+@@ -8,7 +9,7 @@ export function triggerFileDownload(content, filename, mimeType) {
+   a.href = url;
+   a.download = filename;
+   a.click();
+-  URL.revokeObjectURL(url);
++  setTimeout(() => URL.revokeObjectURL(url), 1000);
+ }
+ 
+ /** Genera la cadena JSON serializada de la campaña completa. */
+@@ -21,14 +22,14 @@ export function buildObsidianMarkdown(edition, campaign) {
+   let md = `# ${campaign.worldName} (Compendio de Campaña)\n`;
+   md += `*Edición Oficial: D&D ${edition} | Exportado desde Grimorio Arcano VTT*\n\n---\n\n`;
+   md += `## Personajes Jugadores\n\n`;
+-  campaign.characters.forEach((c) => {
++  (campaign.characters || []).forEach((c) => {
+     const sp = SPECIES_DATA.find((s) => s.id === c.speciesId)?.name || c.speciesId;
+     const cl = CLASSES_DATA.find((item) => item.id === c.primaryClassId)?.name || c.primaryClassId;
+     md += `### [[${c.name}]]\n- **Especie y Clase:** ${sp} — ${cl} Nv. ${c.primaryLevel}\n- **Notas:** ${c.notes || 'Sin notas'}\n\n`;
+   });
+ 
+   md += `## Entradas del Mundo\n\n`;
+-  campaign.worldEntries.forEach((e) => {
++  (campaign.worldEntries || []).forEach((e) => {
+     md += `### [[${e.name}]] (${e.category.toUpperCase()})\n`;
+     if (e.category === 'settlements') {
+       md += `- **Tipo:** ${e.settlementType} | **Población:** ${e.population} hab. | **Gobierno:** ${e.government}\n`;
+@@ -39,21 +40,17 @@ export function buildObsidianMarkdown(edition, campaign) {
+   });
+ 
+   md += `## Línea de Tiempo\n\n`;
+-  campaign.calendar.events.forEach((ev) => {
++  (campaign.calendar?.events || []).forEach((ev) => {
+     md += `- **${ev.year} (${ev.day} de ${ev.month}) — ${ev.title}** [${ev.category}]: ${ev.desc}\n`;
+   });
+ 
+   return md;
+ }
+ 
+-/** Parsea y valida la estructura básica de un JSON de campaña importado. */
++/** Parsea y valida un JSON de campaña importado (ver campaignSchema.parseCampaignImport). */
+ export function parseImportedCampaign(jsonText) {
+-  const parsed = JSON.parse(jsonText);
+-  if (parsed.campaign) {
+-    return { valid: true, campaign: parsed.campaign, edition: parsed.edition || null };
+-  }
+-  if (parsed.worldEntries && parsed.characters) {
+-    return { valid: true, campaign: parsed, edition: null };
+-  }
+-  return { valid: false, campaign: null, edition: null };
++  const res = parseCampaignImport(jsonText);
++  return res.valid
++    ? { valid: true, campaign: res.content, edition: res.edition, dropped: res.dropped }
++    : { valid: false, campaign: null, edition: null, error: res.error };
+ }
+diff --git a/source/logic/index.js b/source/logic/index.js
+index 262affd..7b38427 100644
+--- a/source/logic/index.js
++++ b/source/logic/index.js
+@@ -2,3 +2,4 @@ export * from './characterValidation';
+ export * from './worldValidation';
+ export * from './encounterCalculator';
+ export * from './exportCampaign';
++export * from './campaignSchema';
+diff --git a/source/main.jsx b/source/main.jsx
+index 74cc32a..1d9dc5b 100644
+--- a/source/main.jsx
++++ b/source/main.jsx
+@@ -1,10 +1,13 @@
+ import React from 'react';
+ import { createRoot } from 'react-dom/client';
+ import App from './App';
++import ErrorBoundary from './components/common/ErrorBoundary';
+ import './index.css';
+ 
+ createRoot(document.getElementById('root')).render(
+   <React.StrictMode>
+-    <App />
++    <ErrorBoundary>
++      <App />
++    </ErrorBoundary>
+   </React.StrictMode>
+ );

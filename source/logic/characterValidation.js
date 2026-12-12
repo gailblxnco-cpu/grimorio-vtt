@@ -187,11 +187,11 @@ export function validateCharacterRules(char) {
     errors.push(`El nivel total (${totalLevel}) supera el máximo oficial de 20.`);
   }
 
-  // Límite general 20; Bárbaro nivel 20 llega a 24 en FUE y CON (Campeón Primigenio).
+  // Límite general 20; el Bárbaro de nivel 20 llega a 25 en FUE y CON (Campeón Primigenio, PHB 2024).
   const barbarianLevel =
     (char.primaryClassId === 'barbaro' ? level1 : 0) + (char.secondaryClassId === 'barbaro' ? level2 : 0);
   for (const k of ABILITY_KEYS) {
-    const cap = barbarianLevel >= 20 && (k === 'FUE' || k === 'CON') ? 24 : 20;
+    const cap = barbarianLevel >= 20 && (k === 'FUE' || k === 'CON') ? 25 : 20;
     if (finalStats[k] > cap) {
       errors.push(`La puntuación final de ${ABILITY_NAMES[k]} (${finalStats[k]}) supera el límite oficial de ${cap}.`);
     }

@@ -6,6 +6,8 @@ import WorldEntriesIndex from './WorldEntriesIndex';
 import NpcGeneratorPanel from './NpcGeneratorPanel';
 import WorldEntryForm from './WorldEntryForm';
 import WorldEntryViewer from './WorldEntryViewer';
+import { newId } from '../../lib/ids';
+import { confirmAction } from '../../lib/confirm';
 
 const DEFAULT_WORLD_ENTRY = {
   id: '',
@@ -69,7 +71,7 @@ export default function WorldBuilderWikiTab() {
   const handleStartNew = () => {
     if (!isDM) return;
     clearSelectedWikiEntry();
-    setEntryDraft({ ...DEFAULT_WORLD_ENTRY, id: `w-${Date.now()}` });
+    setEntryDraft({ ...DEFAULT_WORLD_ENTRY, id: newId('w') });
     setIsCreating(true);
     setShowNpcGen(false);
   };
@@ -87,7 +89,7 @@ export default function WorldBuilderWikiTab() {
     const cleaned = {
       ...entryDraft,
       name: entryDraft.name.trim(),
-      id: entryDraft.id || `w-${Date.now()}`
+      id: entryDraft.id || newId('w')
     };
     saveWorldEntry(cleaned);
     setSelectedId(cleaned.id);
@@ -96,6 +98,8 @@ export default function WorldBuilderWikiTab() {
 
   const handleDeleteEntry = (id) => {
     if (!isDM) return;
+    const target = entries.find((e) => e.id === id);
+    if (!confirmAction(`¿Eliminar la entrada "${target?.name || ''}"? No se puede deshacer.`)) return;
     deleteWorldEntry(id);
     if (resolvedSelectedId === id) {
       const remaining = entries.filter((e) => e.id !== id);

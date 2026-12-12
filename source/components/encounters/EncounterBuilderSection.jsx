@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Plus, Skull, Users } from 'lucide-react';
 import { SRD_MONSTERS } from '../../data';
 import { calculateEncounterStats } from '../../logic';
+import { newId } from '../../lib/ids';
 
 export default function EncounterBuilderSection({ strictMode, characters }) {
   const [partyMembers, setPartyMembers] = useState([
@@ -43,7 +44,7 @@ export default function EncounterBuilderSection({ strictMode, characters }) {
     } else {
       setEncounterMonsters([
         ...encounterMonsters,
-        { uid: `m-${Date.now()}`, name: m.name, cr: m.cr, crLabel: m.crLabel, xp: m.xp, count: 1 }
+        { uid: newId('m'), name: m.name, cr: m.cr, crLabel: m.crLabel, xp: m.xp, count: 1 }
       ]);
     }
   };
@@ -53,7 +54,7 @@ export default function EncounterBuilderSection({ strictMode, characters }) {
     setEncounterMonsters([
       ...encounterMonsters,
       {
-        uid: `mc-${Date.now()}`,
+        uid: newId('mc'),
         name: customMonster.name,
         cr: Number(customMonster.cr),
         crLabel: String(customMonster.cr),
@@ -94,7 +95,7 @@ export default function EncounterBuilderSection({ strictMode, characters }) {
               onClick={() =>
                 setPartyMembers([
                   ...partyMembers,
-                  { id: `pm-${Date.now()}`, name: `PJ ${partyMembers.length + 1}`, level: 5 }
+                  { id: newId('pm'), name: `PJ ${partyMembers.length + 1}`, level: 5 }
                 ])
               }
               className="text-xs text-[#d4af37] hover:underline flex items-center gap-1"

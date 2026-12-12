@@ -7,6 +7,8 @@ import CharacterList from './CharacterList';
 import CharacterForm from './CharacterForm';
 import CharacterAuditPanel from './CharacterAuditPanel';
 import CharacterSheetView from './CharacterSheetView';
+import { newId } from '../../lib/ids';
+import { confirmAction } from '../../lib/confirm';
 
 /** Pestaña: Forja de Personajes con Hoja Interactiva estilo D&D Beyond + Auditoría PHB 2024. */
 export default function CharacterForgeTab() {
@@ -14,7 +16,7 @@ export default function CharacterForgeTab() {
   const [draft, setDraft] = useState(() =>
     campaign.characters.length > 0
       ? { ...EMPTY_CHARACTER, ...campaign.characters[0] }
-      : { ...EMPTY_CHARACTER, id: `char-${Date.now()}` }
+      : { ...EMPTY_CHARACTER, id: newId('char') }
   );
   const [isEditingExisting, setIsEditingExisting] = useState(campaign.characters.length > 0);
   const [viewMode, setViewMode] = useState(campaign.characters.length > 0 ? 'sheet' : 'edit'); // 'sheet' | 'edit'
@@ -33,7 +35,7 @@ export default function CharacterForgeTab() {
   };
 
   const handleNewCharacter = () => {
-    setDraft({ ...EMPTY_CHARACTER, id: `char-${Date.now()}` });
+    setDraft({ ...EMPTY_CHARACTER, id: newId('char') });
     setIsEditingExisting(false);
     setViewMode('edit');
   };
@@ -105,7 +107,12 @@ export default function CharacterForgeTab() {
         edition={edition}
         selectedId={draft.id}
         onLoadCharacter={handleLoadCharacter}
-        onDeleteCharacter={deleteCharacter}
+        onDeleteCharacter={(id) => {
+          const target = campaign.characters.find((c) => c.id === id);
+          if (confirmAction(`¿Eliminar a "${target?.name || 'este personaje'}"? No se puede deshacer.`)) {
+            deleteCharacter(id);
+          }
+        }}
       />
 
       {viewMode === 'sheet' ? (

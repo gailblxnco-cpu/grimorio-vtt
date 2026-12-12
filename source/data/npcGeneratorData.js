@@ -1,3 +1,4 @@
+import { newId } from '../lib/ids';
 // Tablas oficiales del Capítulo 4 de la Guía del Dungeon Master (DMG) para creación de PNJs
 
 export const NPC_FIRST_NAMES = [
@@ -176,7 +177,7 @@ export function generateRandomNpc(overrides = {}) {
   const surname = pickRandom(NPC_SURNAMES);
 
   return {
-    id: `w-${Date.now()}`,
+    id: newId('w'),
     category: 'npcs',
     name: overrides.name || `${firstName} ${surname}`,
     role: overrides.role || pickRandom(NPC_ROLES),

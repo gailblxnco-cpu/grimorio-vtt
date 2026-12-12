@@ -14,6 +14,7 @@ import {
   NPC_SURNAMES,
   NPC_TALENTS
 } from '../../data/npcGeneratorData';
+import { newId } from '../../lib/ids';
 
 const ALIGNMENTS = ['LB', 'NB', 'CB', 'LN', 'N', 'CN', 'LM', 'NM', 'CM'];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -66,7 +67,7 @@ export default function NpcGeneratorPanel({ settlementNames = [], onSaveDirect, 
 
     return {
       ...npc,
-      id: `w-${Date.now()}`,
+      id: newId('w'),
       category: 'npcs',
       summary: autoSummary
     };

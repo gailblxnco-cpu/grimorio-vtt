@@ -10,6 +10,7 @@ import { BACKGROUNDS_2024, CLASSES_DATA, SPECIES_DATA, SPELLS_CATALOG } from '..
 import {
   buildCampaignJson, buildObsidianMarkdown, parseImportedCampaign, triggerFileDownload
 } from '../../logic';
+import { confirmAction } from '../../lib/confirm';
 
 export default function TopNavbar() {
   const {
@@ -66,6 +67,12 @@ export default function TopNavbar() {
     notify('Exportado en Markdown (Obsidian).');
   };
 
+  const handleResetDemo = () => {
+    if (confirmAction('Se reemplazarán los personajes, la wiki, el mapa y el calendario de esta campaña por los datos de ejemplo. ¿Continuar?')) {
+      resetToDemo();
+    }
+  };
+
   const handleImportJSON = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -73,12 +80,23 @@ export default function TopNavbar() {
     reader.onload = (ev) => {
       try {
         const res = parseImportedCampaign(ev.target.result);
-        if (res.valid && updateActiveCampaign) {
-          updateActiveCampaign((c) => ({ ...c, ...res.campaign, id: c.id, title: res.campaign.worldName || c.title }));
-          notify('Campana importada con exito.');
-        } else {
-          notify('Formato JSON invalido.', 'error');
+        if (!res.valid) {
+          notify(`No se importó: ${res.error}`, 'error');
+          return;
         }
+        const resumen = `${res.campaign.worldEntries.length} entradas y ${res.campaign.characters.length} personajes`;
+        if (!confirmAction(`Se reemplazará el contenido de esta campaña por el del archivo (${resumen}). ¿Continuar?`)) return;
+        // Solo se importa contenido: nunca el id, el código de invitación, el DM ni la lista de jugadores.
+        updateActiveCampaign((c) => ({
+          ...c,
+          ...res.campaign,
+          title: res.campaign.worldName || c.title
+        }));
+        notify(
+          res.dropped > 0
+            ? `Campaña importada. Se descartaron ${res.dropped} elementos inválidos.`
+            : 'Campaña importada con éxito.'
+        );
       } catch {
         notify('Error al leer el archivo.', 'error');
       }
@@ -362,7 +380,7 @@ export default function TopNavbar() {
                       <button type="button" onClick={() => fileInputRef.current?.click()} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#14100d] border border-[#42372e] text-[#c4b8a8]">
                         <Upload className="w-3.5 h-3.5" /> Importar
                       </button>
-                      <button type="button" onClick={resetToDemo} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#14100d] border border-[#42372e] text-[#c4b8a8]">
+                      <button type="button" onClick={handleResetDemo} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#14100d] border border-[#42372e] text-[#c4b8a8]">
                         <RefreshCw className="w-3.5 h-3.5" /> Demo
                       </button>
                     </>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useCampaign } from '../../context/CampaignContext';
 import { TAB_ROUTES } from '../../config/navigation';
+import { confirmAction } from '../../lib/confirm';
 
 export default function CampaignHubView() {
   const {
@@ -227,7 +228,11 @@ export default function CampaignHubView() {
               </button>
               <button
                 type="button"
-                onClick={() => deleteCampaignById(camp.id)}
+                onClick={() => {
+                  if (confirmAction(`¿Eliminar la campaña "${camp.title}" y todo su contenido? No se puede deshacer.`)) {
+                    deleteCampaignById(camp.id);
+                  }
+                }}
                 className="text-[#f28b82] hover:underline"
               >
                 Eliminar
