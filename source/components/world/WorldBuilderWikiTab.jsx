@@ -1,24 +1,33 @@
 import React, { useMemo, useState } from 'react';
 import { Dices } from 'lucide-react';
-import { EMPTY_WORLD_ENTRY } from '../../data';
 import { validateWorldEntryRules } from '../../logic';
 import { useCampaign } from '../../context/CampaignContext';
 import WorldEntriesIndex from './WorldEntriesIndex';
-import WorldEntryViewer from './WorldEntryViewer';
-import WorldEntryForm from './WorldEntryForm';
 import NpcGeneratorPanel from './NpcGeneratorPanel';
+import WorldEntryForm from './WorldEntryForm';
+import WorldEntryViewer from './WorldEntryViewer';
 
-const CATEGORY_TABS = [
-  { id: 'all', label: 'Todo' },
-  { id: 'settlements', label: 'Asentamientos' },
-  { id: 'factions', label: 'Facciones' },
-  { id: 'deities', label: 'Deidades y Planos' },
-  { id: 'npcs', label: 'PNJs / Villanos' }
-];
+const DEFAULT_WORLD_ENTRY = {
+  id: '',
+  name: '',
+  category: 'settlements',
+  summary: '',
+  settlementType: 'Aldea (hasta 1,000)',
+  population: '500',
+  government: 'Monarquía',
+  defense: 'Milicia local',
+  commerce: 'Agricultura y trueque',
+  npcRole: '',
+  appearance: '',
+  mannerism: '',
+  ideal: '',
+  bond: '',
+  flaw: ''
+};
 
-/** Pestaña 3: Constructor de Mundo y Wiki Interconectada ([[Enlaces]] + Backlinks + Validación DMG). */
 export default function WorldBuilderWikiTab() {
   const {
+    userRole,
     strictMode,
     campaign,
     selectedWikiEntryName,
@@ -28,93 +37,76 @@ export default function WorldBuilderWikiTab() {
     deleteWorldEntry
   } = useCampaign();
 
-  const entries = campaign.worldEntries;
-  const [categoryTab, setCategoryTab] = useState('all');
-  const [draft, setDraft] = useState({ ...EMPTY_WORLD_ENTRY, id: `w-${Date.now()}` });
-  const [isEditing, setIsEditing] = useState(false);
-  const [showNpcGenerator, setShowNpcGenerator] = useState(false);
+  const isDM = userRole === 'dm';
+  const entries = campaign?.worldEntries || [];
+  const [filterCat, setFilterCat] = useState('ALL');
+  const [selectedId, setSelectedId] = useState(entries[0]?.id || null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [showNpcGen, setShowNpcGen] = useState(false);
+  const [entryDraft, setEntryDraft] = useState({ ...DEFAULT_WORLD_ENTRY });
 
-  const settlementNames = useMemo(
-    () => entries.filter((e) => e.category === 'settlements').map((e) => e.name),
-    [entries]
-  );
+  const filteredEntries = useMemo(() => {
+    if (filterCat === 'ALL') return entries;
+    return entries.filter((e) => e.category === filterCat);
+  }, [entries, filterCat]);
 
-  const activeEntry = useMemo(() => {
-    if (!selectedWikiEntryName) return null;
-    return entries.find((e) => e.name.toLowerCase() === selectedWikiEntryName.toLowerCase()) || null;
-  }, [entries, selectedWikiEntryName]);
-
-  const backlinks = useMemo(() => {
-    if (!activeEntry) return [];
-    const targetPattern = `[[${activeEntry.name.toLowerCase()}]]`;
-    return entries.filter(
-      (e) =>
-        e.id !== activeEntry.id &&
-        (e.summary?.toLowerCase().includes(targetPattern) ||
-          e.renownNotes?.toLowerCase().includes(targetPattern))
-    );
-  }, [activeEntry, entries]);
-
-  const validation = useMemo(() => validateWorldEntryRules(draft), [draft]);
-  const canSave = !strictMode || validation.isValid;
-
-  const handleLinkClick = (linkedName, exists) => {
-    setShowNpcGenerator(false);
-    if (exists) {
-      setSelectedWikiEntryName(linkedName);
-    } else {
-      clearSelectedWikiEntry();
-      setDraft({ ...EMPTY_WORLD_ENTRY, id: `w-${Date.now()}`, name: linkedName });
-      setIsEditing(false);
+  const resolvedSelectedId = useMemo(() => {
+    if (selectedWikiEntryName) {
+      const found = entries.find(
+        (e) => (e.name || '').toLowerCase() === selectedWikiEntryName.toLowerCase()
+      );
+      if (found) return found.id;
     }
+    return selectedId || entries[0]?.id || null;
+  }, [selectedWikiEntryName, entries, selectedId]);
+
+  const activeEntry = entries.find((e) => e.id === resolvedSelectedId) || entries[0] || null;
+  const worldValidation = useMemo(() => validateWorldEntryRules(entryDraft), [entryDraft]);
+
+  const hasValidName = Boolean(entryDraft.name && entryDraft.name.trim().length > 0);
+  const canSave = hasValidName && (!strictMode || worldValidation.isValid);
+
+  const handleStartNew = () => {
+    if (!isDM) return;
+    clearSelectedWikiEntry();
+    setEntryDraft({ ...DEFAULT_WORLD_ENTRY, id: `w-${Date.now()}` });
+    setIsCreating(true);
+    setShowNpcGen(false);
   };
 
-  const handleSave = () => {
+  const handleEditExisting = (entry) => {
+    if (!isDM) return;
+    clearSelectedWikiEntry();
+    setEntryDraft({ ...DEFAULT_WORLD_ENTRY, ...entry });
+    setIsCreating(true);
+    setShowNpcGen(false);
+  };
+
+  const handleSaveEntry = () => {
     if (!canSave) return;
-    saveWorldEntry(draft);
-    if (!isEditing) {
-      setDraft({ ...EMPTY_WORLD_ENTRY, id: `w-${Date.now()}`, category: draft.category });
-    }
-  };
-
-  const handleCreateNew = () => {
-    setShowNpcGenerator(false);
-    clearSelectedWikiEntry();
-    setDraft({ ...EMPTY_WORLD_ENTRY, id: `w-${Date.now()}` });
-    setIsEditing(false);
-  };
-
-  const handleEditEntry = (entry) => {
-    setShowNpcGenerator(false);
-    setDraft({ ...entry });
-    setIsEditing(true);
-    clearSelectedWikiEntry();
+    const cleaned = {
+      ...entryDraft,
+      name: entryDraft.name.trim(),
+      id: entryDraft.id || `w-${Date.now()}`
+    };
+    saveWorldEntry(cleaned);
+    setSelectedId(cleaned.id);
+    setIsCreating(false);
   };
 
   const handleDeleteEntry = (id) => {
+    if (!isDM) return;
     deleteWorldEntry(id);
-    clearSelectedWikiEntry();
+    if (resolvedSelectedId === id) {
+      const remaining = entries.filter((e) => e.id !== id);
+      setSelectedId(remaining[0]?.id || null);
+      clearSelectedWikiEntry();
+    }
   };
-
-  const handleSaveGeneratedNpc = (npcEntry) => {
-    saveWorldEntry(npcEntry);
-    setShowNpcGenerator(false);
-    setCategoryTab('npcs');
-    setSelectedWikiEntryName(npcEntry.name);
-  };
-
-  const handleEditGeneratedNpc = (npcEntry) => {
-    setDraft(npcEntry);
-    setIsEditing(false);
-    setShowNpcGenerator(false);
-    clearSelectedWikiEntry();
-  };
-
-  const filteredEntries = entries.filter((e) => categoryTab === 'all' || e.category === categoryTab);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#2a3142]">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2a3142]">
         <div>
           <h2 className="font-serif text-2xl md:text-3xl font-bold text-[#d4af37]">
             Constructor de Mundo y Wiki Interconectada
@@ -124,81 +116,94 @@ export default function WorldBuilderWikiTab() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              clearSelectedWikiEntry();
-              setShowNpcGenerator((prev) => !prev);
-            }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-all ${
-              showNpcGenerator
-                ? 'bg-[#d4af37] text-[#0d0f14] border-[#d4af37]'
-                : 'bg-[#1e2433] text-[#d4af37] border-[#d4af37]/50 hover:bg-[#283044]'
-            }`}
-          >
-            <Dices className="w-3.5 h-3.5" /> Generador PNJ
-          </button>
-
-          {CATEGORY_TABS.map((tab) => (
+        <div className="flex flex-wrap gap-2">
+          {isDM && (
             <button
-              key={tab.id}
+              type="button"
               onClick={() => {
-                setCategoryTab(tab.id);
-                setShowNpcGenerator(false);
-                clearSelectedWikiEntry();
+                setShowNpcGen(!showNpcGen);
+                setIsCreating(false);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                categoryTab === tab.id && !showNpcGenerator
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#151922] border border-[#d4af37]/40 text-[#d4af37] text-xs font-semibold hover:bg-[#1e2433]"
+            >
+              <Dices className="w-4 h-4" /> Generador PNJ
+            </button>
+          )}
+          {[
+            { id: 'ALL', label: 'Todo' },
+            { id: 'settlements', label: 'Asentamientos' },
+            { id: 'factions', label: 'Facciones' },
+            { id: 'deities', label: 'Deidades y Planos' },
+            { id: 'npcs', label: 'PNJs / Villanos' }
+          ].map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setFilterCat(cat.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                filterCat === cat.id
                   ? 'bg-[#d4af37] text-[#0d0f14]'
-                  : 'bg-[#151922] text-[#9ca3af] hover:text-[#ece6d8] border border-[#2a3142]'
+                  : 'bg-[#151922] text-[#9ca3af] hover:text-[#ece6d8]'
               }`}
             >
-              {tab.label}
+              {cat.label}
             </button>
           ))}
         </div>
       </header>
 
+      {isDM && showNpcGen && (
+        <NpcGeneratorPanel
+          onSaveNpc={(npc) => {
+            saveWorldEntry(npc);
+            setSelectedId(npc.id);
+            setShowNpcGen(false);
+          }}
+          onClose={() => setShowNpcGen(false)}
+        />
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <WorldEntriesIndex
           entries={filteredEntries}
-          activeEntryId={activeEntry?.id}
+          activeEntryId={resolvedSelectedId}
+          isDM={isDM}
+          onCreateNew={handleStartNew}
           onSelectEntryName={(name) => {
-            setShowNpcGenerator(false);
             setSelectedWikiEntryName(name);
+            setIsCreating(false);
           }}
-          onCreateNew={handleCreateNew}
         />
 
         <div className="lg:col-span-8">
-          {showNpcGenerator ? (
-            <NpcGeneratorPanel
-              settlementNames={settlementNames}
-              onSaveDirect={handleSaveGeneratedNpc}
-              onEditInForm={handleEditGeneratedNpc}
-              onClose={() => setShowNpcGenerator(false)}
+          {isDM && isCreating ? (
+            <WorldEntryForm
+              draft={entryDraft}
+              setDraft={setEntryDraft}
+              validation={worldValidation}
+              entryDraft={entryDraft}
+              setEntryDraft={setEntryDraft}
+              worldValidation={worldValidation}
+              canSave={canSave}
+              onSave={handleSaveEntry}
+              onCancel={() => setIsCreating(false)}
             />
           ) : activeEntry ? (
             <WorldEntryViewer
               activeEntry={activeEntry}
-              entries={entries}
-              backlinks={backlinks}
-              onClearSelectedName={clearSelectedWikiEntry}
-              onSelectEntryName={setSelectedWikiEntryName}
-              onEdit={handleEditEntry}
+              allEntries={entries}
+              isDM={isDM}
+              onEdit={handleEditExisting}
               onDelete={handleDeleteEntry}
-              onLinkClick={handleLinkClick}
+              onSelectWikiLink={(name) => {
+                setSelectedWikiEntryName(name);
+                setIsCreating(false);
+              }}
             />
           ) : (
-            <WorldEntryForm
-              draft={draft}
-              setDraft={setDraft}
-              isEditing={isEditing}
-              validation={validation}
-              canSave={canSave}
-              onSave={handleSave}
-            />
+            <div className="p-6 rounded-xl bg-[#151922] border border-[#2a3142] text-xs text-[#9ca3af]">
+              Selecciona o crea una entrada en el índice de la izquierda.
+            </div>
           )}
         </div>
       </div>

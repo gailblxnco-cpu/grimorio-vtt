@@ -1,145 +1,314 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { INITIAL_CAMPAIGN_DATA } from '../data';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import * as dataModule from '../data';
 import { TAB_ROUTES } from '../config/navigation';
-
-const STORAGE_KEY = 'dnd_grimorio_campaign_v1';
 
 const CampaignContext = createContext(null);
 
-/** Proveedor global del estado de la campaña, modo estricto y navegación (D&D 5e Edición 2014). */
-export function CampaignProvider({ children }) {
-  const edition = '2014';
-  const [strictMode, setStrictMode] = useState(true);
-  const [activeTab, setActiveTab] = useState(TAB_ROUTES.RULES);
-  const [toast, setToast] = useState(null);
-  const [selectedWikiEntryName, setSelectedWikiEntryName] = useState(null);
-  const toastTimerRef = useRef(null);
+const BASE_CAMPAIGN =
+  dataModule.INITIAL_CAMPAIGN ||
+  dataModule.DEMO_CAMPAIGN ||
+  dataModule.DEFAULT_CAMPAIGN || {
+    worldName: 'La Corona de Valoria',
+    title: 'La Corona de Valoria',
+    characters: dataModule.INITIAL_CHARACTERS || dataModule.DEMO_CHARACTERS || [],
+    worldEntries: dataModule.INITIAL_WORLD_ENTRIES || dataModule.DEMO_WORLD_ENTRIES || [],
+    calendar: { year: 1492, month: 'Mirtul', day: 12, hour: 9 },
+    hexMap: { scaleMiles: 6, hexes: [] }
+  };
 
-  const [campaign, setCampaign] = useState(() => {
+const STORAGE_KEYS = {
+  USER: 'grimorio_vtt_user_v1',
+  CAMPAIGNS: 'grimorio_vtt_campaigns_v1',
+  ACTIVE_ID: 'grimorio_vtt_active_campaign_v1'
+};
+
+const generateInviteCode = () =>
+  `GRM-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+const normalizeCampaign = (raw, index = 0) => ({
+  ...BASE_CAMPAIGN,
+  ...raw,
+  id: raw.id || `camp-${Date.now()}-${index}`,
+  title: raw.title || raw.name || 'Crónicas de Valoria',
+  startedAt: raw.startedAt || '12/12/2026',
+  inviteCode: raw.inviteCode || generateInviteCode(),
+  isActive: raw.isActive !== undefined ? raw.isActive : true,
+  dmName: raw.dmName || 'Dungeon Master',
+  players: Array.isArray(raw.players) ? raw.players : ['Kaelen', 'Lyra']
+});
+
+export function CampaignProvider({ children }) {
+  const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_CAMPAIGN_DATA;
+      const saved = localStorage.getItem(STORAGE_KEYS.USER);
+      return saved ? JSON.parse(saved) : null;
     } catch {
-      return INITIAL_CAMPAIGN_DATA;
+      return null;
     }
   });
 
-  useEffect(() => {
+  const [campaigns, setCampaigns] = useState(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(campaign));
-    } catch (e) {
-      console.error('Error guardando en localStorage', e);
+      const saved = localStorage.getItem(STORAGE_KEYS.CAMPAIGNS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(normalizeCampaign);
+        }
+      }
+    } catch {
+      // Fallback a campaña inicial
     }
-  }, [campaign]);
+    return [
+      normalizeCampaign({
+        ...BASE_CAMPAIGN,
+        id: 'camp-default-1',
+        title: BASE_CAMPAIGN.title || 'La Corona de Valoria',
+        startedAt: '12/12/2026',
+        inviteCode: 'VAL-2026',
+        isActive: true
+      })
+    ];
+  });
+
+  const [activeCampaignId, setActiveCampaignId] = useState(() => {
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_ID) || null;
+  });
+
+  const [activeTab, setActiveTab] = useState(TAB_ROUTES.WORLD);
+  const [edition, setEdition] = useState('2024');
+  const [strictMode, setStrictMode] = useState(true);
+  const [userRole, setUserRole] = useState(currentUser?.role || 'dm');
+  const [selectedWikiEntryName, setSelectedWikiEntryName] = useState(null);
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
+    if (currentUser) {
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.USER);
+    }
+  }, [currentUser]);
 
-  const showNotification = (msg, type = 'success') => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(campaigns));
+  }, [campaigns]);
+
+  useEffect(() => {
+    if (activeCampaignId) {
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_ID, activeCampaignId);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
+    }
+  }, [activeCampaignId]);
+
+  const notify = (msg, type = 'success') => {
     setToast({ msg, type });
-    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+    setTimeout(() => setToast(null), 3200);
   };
 
-  const updateWorldName = (worldName) => {
-    setCampaign((prev) => ({ ...prev, worldName }));
+  const loginUser = ({ name, role = 'player' }) => {
+    const cleanName = name.trim();
+    if (!cleanName) return;
+    const session = {
+      id: `usr-${Date.now()}`,
+      name: cleanName,
+      role
+    };
+    setCurrentUser(session);
+    setUserRole(role);
+    notify(`Sesión iniciada como ${cleanName}`);
   };
 
-  const saveCharacter = (char) => {
-    setCampaign((prev) => {
-      const exists = prev.characters.some((c) => c.id === char.id);
-      const updated = exists
-        ? prev.characters.map((c) => (c.id === char.id ? char : c))
-        : [...prev.characters, char];
-      return { ...prev, characters: updated };
-    });
-    showNotification(`Personaje "${char.name}" guardado en el Grimorio.`);
+  const logoutUser = () => {
+    setCurrentUser(null);
+    setActiveCampaignId(null);
   };
 
-  const deleteCharacter = (id) => {
-    setCampaign((prev) => ({
-      ...prev,
-      characters: prev.characters.filter((c) => c.id !== id)
-    }));
-    showNotification('Personaje eliminado.');
-  };
+  const campaign = useMemo(() => {
+    return campaigns.find((c) => c.id === activeCampaignId) || campaigns[0];
+  }, [campaigns, activeCampaignId]);
 
-  const saveWorldEntry = (entry) => {
-    setCampaign((prev) => {
-      const exists = prev.worldEntries.some((e) => e.id === entry.id);
-      const updated = exists
-        ? prev.worldEntries.map((e) => (e.id === entry.id ? entry : e))
-        : [...prev.worldEntries, entry];
-      return { ...prev, worldEntries: updated };
-    });
-    showNotification(`Entrada "${entry.name}" guardada en la Wiki del Mundo.`);
-  };
-
-  const deleteWorldEntry = (id) => {
-    setCampaign((prev) => ({
-      ...prev,
-      worldEntries: prev.worldEntries.filter((e) => e.id !== id)
-    }));
-    showNotification('Entrada eliminada del mundo.');
-  };
-
-  const updateMapData = (mapData) => {
-    setCampaign((prev) => ({ ...prev, mapData }));
-  };
-
-  const updateCalendar = (calendar) => {
-    setCampaign((prev) => ({ ...prev, calendar }));
+  const updateActiveCampaign = (updater) => {
+    if (!campaign) return;
+    setCampaigns((prev) =>
+      prev.map((c) => (c.id === campaign.id ? updater(c) : c))
+    );
   };
 
   const resetToDemo = () => {
-    setCampaign(INITIAL_CAMPAIGN_DATA);
-    showNotification('Datos iniciales de "Crónicas de Valoria" restaurados.');
+    updateActiveCampaign((c) => ({
+      ...c,
+      worldEntries: BASE_CAMPAIGN.worldEntries || [],
+      characters: BASE_CAMPAIGN.characters || [],
+      calendar: BASE_CAMPAIGN.calendar || c.calendar,
+      hexMap: BASE_CAMPAIGN.hexMap || c.hexMap
+    }));
+    notify('Datos de ejemplo restaurados en esta campaña.');
   };
 
-  const navigateToWikiEntry = (entryName) => {
-    setSelectedWikiEntryName(entryName);
-    setActiveTab(TAB_ROUTES.WORLD);
+  const createCampaign = ({ title, description = '', premade = false }) => {
+    const today = new Date().toLocaleDateString('es-MX');
+    const newCamp = normalizeCampaign({
+      ...(premade ? BASE_CAMPAIGN : { ...BASE_CAMPAIGN, worldEntries: [], characters: [] }),
+      id: `camp-${Date.now()}`,
+      title: title.trim() || 'Nueva Campaña',
+      description,
+      startedAt: today,
+      inviteCode: generateInviteCode(),
+      dmName: currentUser?.name || 'Dungeon Master',
+      players: currentUser?.role === 'player' ? [currentUser.name] : [],
+      isActive: true
+    });
+    setCampaigns((prev) => [newCamp, ...prev]);
+    notify(`Campaña "${newCamp.title}" creada`);
+    return newCamp;
   };
 
-  const clearSelectedWikiEntry = () => {
+  const joinCampaignByCode = (code) => {
+    const clean = code.trim().toUpperCase();
+    const found = campaigns.find((c) => c.inviteCode.toUpperCase() === clean);
+    if (!found) {
+      notify('Código de invitación no encontrado en este dispositivo', 'error');
+      return false;
+    }
+    const playerName = currentUser?.name || 'Aventurero';
+    setCampaigns((prev) =>
+      prev.map((c) =>
+        c.id === found.id
+          ? {
+              ...c,
+              players: c.players.includes(playerName) ? c.players : [...c.players, playerName]
+            }
+          : c
+      )
+    );
+    setUserRole('player');
+    setActiveCampaignId(found.id);
+    notify(`Te uniste a "${found.title}" como Jugador`);
+    return true;
+  };
+
+  const enterCampaign = (campaignId, targetTab = TAB_ROUTES.WORLD, forcedRole = null) => {
+    setActiveCampaignId(campaignId);
+    setActiveTab(targetTab);
+    if (forcedRole) setUserRole(forcedRole);
+  };
+
+  const leaveCampaignLobby = () => {
+    setActiveCampaignId(null);
     setSelectedWikiEntryName(null);
   };
 
-  const value = {
-    edition,
-    strictMode,
-    setStrictMode,
-    activeTab,
-    setActiveTab,
-    toast,
-    showNotification,
-    campaign,
-    setCampaign,
-    updateWorldName,
-    saveCharacter,
-    deleteCharacter,
-    saveWorldEntry,
-    deleteWorldEntry,
-    updateMapData,
-    updateCalendar,
-    resetToDemo,
-    selectedWikiEntryName,
-    setSelectedWikiEntryName,
-    navigateToWikiEntry,
-    clearSelectedWikiEntry
+  const toggleCampaignActive = (campaignId) => {
+    setCampaigns((prev) =>
+      prev.map((c) => (c.id === campaignId ? { ...c, isActive: !c.isActive } : c))
+    );
   };
 
-  return <CampaignContext.Provider value={value}>{children}</CampaignContext.Provider>;
+  const deleteCampaignById = (campaignId) => {
+    setCampaigns((prev) => prev.filter((c) => c.id !== campaignId));
+    if (activeCampaignId === campaignId) setActiveCampaignId(null);
+    notify('Campaña eliminada');
+  };
+
+  const saveCharacter = (char) => {
+    updateActiveCampaign((c) => {
+      const exists = c.characters.some((item) => item.id === char.id);
+      return {
+        ...c,
+        characters: exists
+          ? c.characters.map((item) => (item.id === char.id ? char : item))
+          : [...c.characters, char]
+      };
+    });
+    notify(`Personaje "${char.name}" guardado`);
+  };
+
+  const deleteCharacter = (id) => {
+    updateActiveCampaign((c) => ({
+      ...c,
+      characters: c.characters.filter((item) => item.id !== id)
+    }));
+    notify('Personaje eliminado');
+  };
+
+  const saveWorldEntry = (entry) => {
+    updateActiveCampaign((c) => {
+      const exists = c.worldEntries.some((item) => item.id === entry.id);
+      return {
+        ...c,
+        worldEntries: exists
+          ? c.worldEntries.map((item) => (item.id === entry.id ? entry : item))
+          : [entry, ...c.worldEntries]
+      };
+    });
+    notify(`Entrada "${entry.name}" guardada en la Wiki`);
+  };
+
+  const deleteWorldEntry = (id) => {
+    updateActiveCampaign((c) => ({
+      ...c,
+      worldEntries: c.worldEntries.filter((item) => item.id !== id)
+    }));
+    notify('Entrada eliminada');
+  };
+
+  const updateCalendar = (calendar) => {
+    updateActiveCampaign((c) => ({ ...c, calendar }));
+  };
+
+  const updateHexMap = (hexMap) => {
+    updateActiveCampaign((c) => ({ ...c, hexMap }));
+  };
+
+  const clearSelectedWikiEntry = () => setSelectedWikiEntryName(null);
+
+  return (
+    <CampaignContext.Provider
+      value={{
+        currentUser,
+        loginUser,
+        logoutUser,
+        campaigns,
+        activeCampaignId,
+        enterCampaign,
+        leaveCampaignLobby,
+        createCampaign,
+        joinCampaignByCode,
+        toggleCampaignActive,
+        deleteCampaignById,
+        updateActiveCampaign,
+        resetToDemo,
+        campaign,
+        activeTab,
+        setActiveTab,
+        edition,
+        setEdition,
+        strictMode,
+        setStrictMode,
+        userRole,
+        setUserRole,
+        selectedWikiEntryName,
+        setSelectedWikiEntryName,
+        clearSelectedWikiEntry,
+        saveCharacter,
+        deleteCharacter,
+        saveWorldEntry,
+        deleteWorldEntry,
+        updateCalendar,
+        updateHexMap,
+        toast,
+        notify
+      }}
+    >
+      {children}
+    </CampaignContext.Provider>
+  );
 }
 
-/** Hook de acceso al contexto global de campaña. */
 export function useCampaign() {
   const ctx = useContext(CampaignContext);
-  if (!ctx) {
-    throw new Error('useCampaign debe usarse dentro de un CampaignProvider.');
-  }
+  if (!ctx) throw new Error('useCampaign debe usarse dentro de CampaignProvider');
   return ctx;
 }

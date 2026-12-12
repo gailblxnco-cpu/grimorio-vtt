@@ -1,46 +1,67 @@
-import React from 'react';
-import { ArrowLeft, ChevronRight, Edit3, Link2, Trash2 } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { ChevronRight, Edit3, Link2, Trash2 } from 'lucide-react';
 import LinkedText from '../common/LinkedText';
 
 export default function WorldEntryViewer({
   activeEntry,
-  entries,
-  backlinks,
-  onClearSelectedName,
-  onSelectEntryName,
+  allEntries = [],
+  entries = [],
+  isDM = true,
   onEdit,
   onDelete,
-  onLinkClick
+  onSelectWikiLink
 }) {
+  const worldList = allEntries.length ? allEntries : entries;
+
+  const backlinks = useMemo(() => {
+    if (!activeEntry?.name) return [];
+    const target = `[[${activeEntry.name.toLowerCase()}]]`;
+    return worldList.filter(
+      (e) =>
+        e.id !== activeEntry.id &&
+        ((e.summary || '').toLowerCase().includes(target) ||
+          (e.renownNotes || '').toLowerCase().includes(target))
+    );
+  }, [activeEntry, worldList]);
+
+  if (!activeEntry) return null;
+
   return (
     <div className="bg-[#151922] border border-[#2a3142] rounded-xl p-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#2a3142]">
         <div>
-          <button
-            onClick={onClearSelectedName}
-            className="text-xs text-[#d4af37] hover:underline flex items-center gap-1 mb-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Volver al editor
-          </button>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#d4af37]">
+            Ficha de Campaña
+          </span>
           <h3 className="font-serif text-2xl font-bold text-[#ece6d8]">{activeEntry.name}</h3>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => onEdit(activeEntry)}
-            className="px-3 py-1.5 rounded-lg bg-[#1e2433] hover:bg-[#283044] text-xs font-semibold text-[#d4af37] flex items-center gap-1.5"
-          >
-            <Edit3 className="w-3.5 h-3.5" /> Editar
-          </button>
-          <button
-            onClick={() => onDelete(activeEntry.id)}
-            className="px-3 py-1.5 rounded-lg bg-[#1e2433] hover:bg-[#ef4444]/20 text-xs font-semibold text-[#ef4444] flex items-center gap-1.5"
-          >
-            <Trash2 className="w-3.5 h-3.5" /> Eliminar
-          </button>
-        </div>
+        {isDM && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onEdit?.(activeEntry)}
+              className="px-3 py-1.5 rounded-lg bg-[#1e2433] hover:bg-[#283044] text-xs font-semibold text-[#d4af37] flex items-center gap-1.5"
+            >
+              <Edit3 className="w-3.5 h-3.5" /> Editar
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete?.(activeEntry.id)}
+              className="px-3 py-1.5 rounded-lg bg-[#1e2433] hover:bg-[#ef4444]/20 text-xs font-semibold text-[#ef4444] flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Eliminar
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Metadatos mecánicos según categoría */}
+      {isDM && activeEntry.flaw && activeEntry.category !== 'npcs' && (
+        <div className="p-3 rounded-lg bg-[#ef4444]/10 border border-[#ef4444]/30 text-xs">
+          <span className="text-[#ef4444] font-semibold">Secreto / Defecto (Solo DM):</span>{' '}
+          <span className="text-[#ece6d8]">{activeEntry.flaw}</span>
+        </div>
+      )}
+
       {activeEntry.category === 'settlements' && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] text-xs">
           <div>
@@ -49,7 +70,7 @@ export default function WorldEntryViewer({
           </div>
           <div>
             <span className="text-[#9ca3af] block text-[10px]">Población</span>
-            <strong className="text-[#ece6d8]">{Number(activeEntry.population).toLocaleString()} hab.</strong>
+            <strong className="text-[#ece6d8]">{Number(activeEntry.population || 0).toLocaleString()} hab.</strong>
           </div>
           <div>
             <span className="text-[#9ca3af] block text-[10px]">Gobierno</span>
@@ -67,7 +88,7 @@ export default function WorldEntryViewer({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div>
               <span className="text-[#9ca3af] block text-[10px]">Rol / Ocupación</span>
-              <strong className="text-[#d4af37]">{activeEntry.role || 'PNJ'}</strong>
+              <strong className="text-[#d4af37]">{activeEntry.role || activeEntry.npcRole || 'PNJ'}</strong>
             </div>
             <div>
               <span className="text-[#9ca3af] block text-[10px]">Alineamiento</span>
@@ -80,39 +101,17 @@ export default function WorldEntryViewer({
               </div>
             )}
           </div>
-          {(activeEntry.appearance || activeEntry.ideal || activeEntry.bond || activeEntry.flaw) && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#2a3142]">
-              {activeEntry.appearance && (
-                <div><span className="text-[#9ca3af]">Apariencia:</span> {activeEntry.appearance}</div>
-              )}
-              {activeEntry.interactionTrait && (
-                <div><span className="text-[#9ca3af]">Actitud:</span> {activeEntry.interactionTrait}</div>
-              )}
-              {activeEntry.highAbility && (
-                <div><span className="text-[#9ca3af]">Fuerte en:</span> {activeEntry.highAbility}</div>
-              )}
-              {activeEntry.lowAbility && (
-                <div><span className="text-[#9ca3af]">Débil en:</span> {activeEntry.lowAbility}</div>
-              )}
-              {activeEntry.talent && (
-                <div><span className="text-[#9ca3af]">Talento:</span> {activeEntry.talent}</div>
-              )}
-              {activeEntry.mannerism && (
-                <div><span className="text-[#9ca3af]">Manierismo:</span> {activeEntry.mannerism}</div>
-              )}
-              {activeEntry.ideal && (
-                <div><span className="text-[#9ca3af]">Ideal:</span> {activeEntry.ideal}</div>
-              )}
-              {activeEntry.bond && (
-                <div><span className="text-[#9ca3af]">Vínculo:</span> {activeEntry.bond}</div>
-              )}
-              {activeEntry.flaw && (
-                <div className="sm:col-span-2">
-                  <span className="text-[#ef4444] font-semibold">Defecto / Secreto:</span> {activeEntry.flaw}
-                </div>
-              )}
-            </div>
-          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#2a3142]">
+            {activeEntry.appearance && <div><span className="text-[#9ca3af]">Apariencia:</span> {activeEntry.appearance}</div>}
+            {activeEntry.mannerism && <div><span className="text-[#9ca3af]">Manierismo:</span> {activeEntry.mannerism}</div>}
+            {activeEntry.ideal && <div><span className="text-[#9ca3af]">Ideal:</span> {activeEntry.ideal}</div>}
+            {activeEntry.bond && <div><span className="text-[#9ca3af]">Vínculo:</span> {activeEntry.bond}</div>}
+            {isDM && activeEntry.flaw && (
+              <div className="sm:col-span-2">
+                <span className="text-[#ef4444] font-semibold">Defecto / Secreto (Solo DM):</span> {activeEntry.flaw}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -141,23 +140,21 @@ export default function WorldEntryViewer({
         <div className="p-3.5 rounded-lg bg-[#0d0f14] border border-[#2a3142] text-xs space-y-1">
           <div>
             <span className="text-[#9ca3af]">Tipo:</span> <strong>{activeEntry.factionType}</strong> |{' '}
-            <span className="text-[#9ca3af]">Hito Clave de Renombre:</span>{' '}
+            <span className="text-[#9ca3af]">Renombre Clave:</span>{' '}
             <strong className="text-[#10b981]">Nivel {activeEntry.renownTarget}</strong>
           </div>
           {activeEntry.renownNotes && (
             <div className="text-[#9ca3af] pt-1">
-              <LinkedText text={activeEntry.renownNotes} entries={entries} onLinkClick={onLinkClick} />
+              <LinkedText text={activeEntry.renownNotes} entries={worldList} onLinkClick={onSelectWikiLink} />
             </div>
           )}
         </div>
       )}
 
-      {/* Cuerpo con enlaces clicables */}
       <div className="text-sm leading-relaxed text-[#ece6d8] bg-[#0d0f14]/60 p-4 rounded-xl border border-[#2a3142]">
-        <LinkedText text={activeEntry.summary} entries={entries} onLinkClick={onLinkClick} />
+        <LinkedText text={activeEntry.summary} entries={worldList} onLinkClick={onSelectWikiLink} />
       </div>
 
-      {/* Sección de Backlinks Automáticos */}
       <div className="pt-4 border-t border-[#2a3142]">
         <h4 className="text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-2 flex items-center gap-1.5">
           <Link2 className="w-4 h-4" /> Referencias Entrantes / Backlinks ({backlinks.length})
@@ -171,7 +168,8 @@ export default function WorldEntryViewer({
             {backlinks.map((bl) => (
               <button
                 key={bl.id}
-                onClick={() => onSelectEntryName(bl.name)}
+                type="button"
+                onClick={() => onSelectWikiLink?.(bl.name)}
                 className="px-3 py-1.5 rounded-lg bg-[#1e2433] hover:bg-[#283044] border border-[#2a3142] text-xs font-semibold text-[#ece6d8] flex items-center gap-1.5"
               >
                 <ChevronRight className="w-3.5 h-3.5 text-[#d4af37]" />
