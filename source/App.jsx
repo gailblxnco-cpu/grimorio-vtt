@@ -20,7 +20,7 @@ function GrimorioShell() {
         <div className="min-h-screen bg-[#1c1713] text-[#faf6ee] flex flex-col">
           <TopNavbar />
 
-          <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+          <main className="flex-1 w-full max-w-full min-w-0 px-3 py-4 sm:p-6 md:p-8 overflow-x-hidden">
             {activeTab === TAB_ROUTES.RULES && <RulesCompendiumTab />}
             {activeTab === TAB_ROUTES.CHARACTERS && <CharacterForgeTab />}
             {activeTab === TAB_ROUTES.WORLD && <WorldBuilderWikiTab />}
@@ -30,16 +30,18 @@ function GrimorioShell() {
         </div>
       )}
 
-      {toast && (
-        <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl border text-xs font-semibold shadow-2xl ${
-            toast.type === 'error'
-              ? 'bg-[#2a1715] border-[#f28b82] text-[#f28b82]'
-              : 'bg-[#1b2922] border-[#7cd4a6] text-[#7cd4a6]'
-          }`}
-        >
-          {toast.msg}
-        </div>
+        {toast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-4 right-4 left-4 sm:left-auto z-50 px-4 py-3 rounded-xl border text-xs font-semibold shadow-2xl ${
+              toast.type === 'error'
+                ? 'bg-[#2a1517] border-[#e40712] text-[#fca5a5]'
+                : 'bg-[#14261e] border-[#10b981] text-[#6ee7b7]'
+            }`}
+          >
+            {toast.msg}
+          </div>
       )}
     </>
   );
